@@ -10,9 +10,12 @@ export function demoStore() {
   let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch { }
   s ??= { books: demo(), meta: { slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 0 }, res: {} };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
+  // La démo simule la connexion : même écran, même effet, sans compte.
+  const IN = 'mootybrary-in'; let inn; try { inn = localStorage.getItem(IN); } catch { } let go = () => { };
   return {
     live: false,
-    async open(cb) { cb(s.books, s.meta); },
+    async open(cb, out) { go = () => inn ? cb(s.books, s.meta) : out(); go(); },
+    async login() { inn = '1'; try { localStorage.setItem(IN, '1'); } catch { } go(); }, async logout() { inn = null; try { localStorage.removeItem(IN); } catch { } go(); },
     put(b) { const i = s.books.findIndex(x => x.id === b.id); i < 0 ? s.books.unshift(b) : s.books[i] = b; save(); },
     del(id) { s.books = s.books.filter(b => b.id !== id); save(); },
     meta(m) { s.meta = m; save(); },

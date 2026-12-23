@@ -102,3 +102,16 @@ export function asks(text) {
   const all = norm(text).split(' ').filter(w => w.length > 3 && ok(w)), twice = [...new Set(all)].filter(w => all.filter(x => x === w).length > 1 && !/^(roman|prix|lectrices|edition|tome|policier|traduit)$/.test(w)), long = [...L].sort((x, y) => y.length - x.length);
   return [...new Set([twice.slice(0, 5).join(' '), L.slice(0, 4).join(' '), long.slice(0, 2).join(' '), long[0], long[1]].filter(Boolean))].slice(0, 4);
 }
+
+const MO = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/** Chiffres d'une année ('' = depuis toujours) sur les livres lus */
+export function stats(all, y, today) {
+  const l = all.filter(b => !y || b.date?.startsWith(y)), sum = f => l.reduce((n, b) => n + (f(b) || 0), 0), rated = l.filter(b => b.r), P = l.filter(b => b.p), dated = l.filter(b => b.date).map(b => b.date).sort();
+  const tally = f => { const m = new Map(); for (const b of l) for (const k of [f(b)].flat().filter(Boolean)) m.set(k, (m.get(k) || 0) + 1); return [...m]; }, desc = m => m.sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0], 'fr')).slice(0, 6);
+  const from = y ? `${y}-01-01` : dated[0] || today, to = y && y < today.slice(0, 4) ? `${y}-12-31` : today, days = Math.max(1, Math.round((new Date(to) - new Date(from)) / 864e5) + 1), pages = sum(b => b.p), by = (a, f) => [...a].sort(f)[0];
+  const years = dated.length ? Array.from({ length: +today.slice(0, 4) - +dated[0].slice(0, 4) + 1 }, (_, i) => String(+dated[0].slice(0, 4) + i)).slice(-10) : [];
+  const bars = y ? MO.map((name, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return { k, s: name[0].toUpperCase(), name: `${name} ${y}`, l: l.filter(b => b.date?.startsWith(k)) }; }) : years.map(k => ({ k, s: k, name: k, l: l.filter(b => b.date?.startsWith(k)) }));
+  return { n: l.length, pages, mean: rated.length ? +(sum(b => b.r) / rated.length).toFixed(1) : 0, avg: P.length ? Math.round(pages / P.length) : 0, ppd: Math.round(pages / days), pm: +(l.length / Math.max(1, days / 30.44)).toFixed(1),
+    bars: bars.map(b => ({ ...b, n: b.l.length })), genres: desc(tally(b => b.g)), authors: desc(tally(b => b.a)), decades: tally(b => b.y && Math.floor(b.y / 10) * 10).sort((a, b) => a[0] - b[0]).map(([k, n]) => [`Années ${k}`, n]),
+    long: by(P, (a, b) => b.p - a.p), short: by(P, (a, b) => a.p - b.p), old: by(l.filter(b => b.y), (a, b) => a.y - b.y), best: by(rated, (a, b) => b.r - a.r || (b.elo || 0) - (a.elo || 0)), countries: f => new Set(l.map(f).filter(Boolean)).size };
+}

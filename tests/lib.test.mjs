@@ -50,3 +50,8 @@ test('quiz : cinq questions, quatre réponses distinctes', async () => {
   assert.equal(G.locked({ lock: 1000 + 7 * 864e5 }, 1000), 7); assert.equal(G.locked({ lock: 1000 }, 1000), 0); assert.equal(G.locked({}), 0);
 });
 test('recherches tirées d\'une couverture mal lue', async () => { const { asks } = await import('../public/lib.js'); const q = asks('FREÏÜ\nVAR\nse bûrs vite et\n-<reviens tard\nmét\nHu. SES es,\n\nses\nreviens targ\nvite\nFlammarion\npe'); assert.ok(q.length <= 4 && q.some(s => /reviens/.test(s)), q.join('|')); assert.equal(q[0], 'vite reviens'); assert.deepEqual(asks('+\n4\n|'), []); });
+test('stats : année en cours, année passée, depuis toujours', async () => {
+  const { stats } = await import('../public/lib.js'); const L = [{ t: 'A', a: 'X', p: 300, r: 4, y: 1965, g: ['sf'], date: '2026-01-10' }, { t: 'B', a: 'X', p: 100, r: 5, y: 2001, g: ['sf', 'humour'], date: '2026-01-31' }, { t: 'C', a: 'Z', date: '2024-06-02' }, { t: 'D', a: 'Z' }];
+  const s = stats(L, '2026', '2026-01-31'); assert.equal(s.n, 2); assert.equal(s.pages, 400); assert.equal(s.mean, 4.5); assert.equal(s.ppd, 13); assert.equal(s.bars[0].n, 2); assert.equal(s.bars.length, 12); assert.deepEqual(s.genres[0], ['sf', 2]); assert.equal(s.long.t, 'A'); assert.equal(s.best.t, 'B'); assert.deepEqual(s.decades.map(d => d[1]), [1, 1]);
+  const all = stats(L, '', '2026-01-31'); assert.equal(all.n, 4); assert.deepEqual(all.bars.map(b => [b.k, b.n]), [['2024', 1], ['2025', 0], ['2026', 2]]); assert.equal(stats([], '', '2026-01-01').ppd, 0); assert.equal(stats(L, '2024', '2026-01-31').long, undefined);
+});
