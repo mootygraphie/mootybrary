@@ -159,8 +159,8 @@ async function publicPage(sl) {
 
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return V[h] ? h : 'biblio'; };
-const ICONS = { planete: 'La planète', etagere: 'L\'étagère' }, TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
-const logo = () => `icons/${ICONS[meta.icon] ? meta.icon : 'planete'}-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
+const ICONS = { etagere: 'L\'étagère', planete: 'La planète' }, TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
+const logo = () => `icons/${ICONS[meta.icon] ? meta.icon : 'etagere'}-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
 function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); }
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
