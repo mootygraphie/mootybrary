@@ -1,6 +1,6 @@
 # Mootybrary
 
-Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations, stockage d'EPUB, quiz, reliques à collectionner et citations lues en photo. Pensé pour le téléphone.
+Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations, stockage d'EPUB, quiz, reliques à collectionner et citations lues en photo. Pensé pour le téléphone, avec une mise en page adaptée aux tablettes et aux ordinateurs.
 
 Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google réservée à un seul compte. Hors de Firebase, l'appli s'ouvre en mode démo et garde tout dans le navigateur. Tant que personne n'est connecté, seul l'écran de connexion s'affiche ; la liste d'envies partagée reste lisible par son lien.
 
