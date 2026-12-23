@@ -95,3 +95,10 @@ export function heard(text, b) {
   const T = [...new Set(norm(text).split(' '))], f = s => { const w = norm(s).split(' ').filter(x => x.length > 2 || /\d/.test(x)); return w.length ? w.reduce((n, x) => n + (T.some(t => near(x, t)) ? x.length : 0), 0) / w.reduce((n, x) => n + x.length, 0) : 0; };
   return f(b.t) * .6 + f(surname(b.a)[0]) * .4;
 }
+
+/** Texte lu sur une couverture (deux passes) -> quelques recherches courtes, les mots les plus sûrs d'abord */
+export function asks(text) {
+  const ok = w => w.length > 2 && /[aeiouy]/.test(w) && /[bcdfghj-np-tvwxz]/.test(w), L = [...new Set(text.split('\n').map(s => norm(s).split(' ').filter(ok).join(' ')).filter(s => s.length > 3))];
+  const all = norm(text).split(' ').filter(w => w.length > 3 && ok(w)), twice = [...new Set(all)].filter(w => all.filter(x => x === w).length > 1 && !/^(roman|prix|lectrices|edition|tome|policier|traduit)$/.test(w)), long = [...L].sort((x, y) => y.length - x.length);
+  return [...new Set([twice.slice(0, 5).join(' '), L.slice(0, 4).join(' '), long.slice(0, 2).join(' '), long[0], long[1]].filter(Boolean))].slice(0, 4);
+}

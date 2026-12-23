@@ -1,5 +1,7 @@
 // Deux implémentations de la même interface : démo (ce navigateur) et Firebase.
 import { demo } from './data.js';
+import { norm } from './lib.js';
+const net = u => fetch(u, { signal: AbortSignal.timeout(7000) });
 const KEY = 'mootybrary2';
 const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('mootybrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('epub'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 const tx = async (m, f) => { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('epub', m), r = f(t.objectStore('epub')); t.oncomplete = () => ok(r.result); t.onerror = () => ko(t.error); }); };
@@ -66,22 +68,33 @@ let key; const conf = () => key ??= fetch('config.json').then(r => r.ok ? r.json
 export async function online(q, isbn) {
   const k = await conf();
   if (k) try {
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR${isbn ? '' : '&langRestrict=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}&key=${k}`);
-    if (r.ok) { const l = ((await r.json()).items || []).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&fife=w800` : null })); if (l.length) return l; }
+    const r = await net(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR${isbn ? '' : '&langRestrict=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}&key=${k}`);
+    if (r.ok) { const l = ((await r.json()).items || []).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=3` : null })); if (l.length) return l; }
   } catch { }
-  const r = await fetch(`https://openlibrary.org/search.json?limit=20&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject${isbn ? '' : '&lang=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}`);
+  const r = await net(`https://openlibrary.org/search.json?limit=20&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject${isbn ? '' : '&lang=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}`);
   if (!r.ok) throw Error('réseau');
   return ((await r.json()).docs || []).map(d => ({ id: 'o-' + d.key.split('/').pop(), t: d.title, a: d.author_name?.[0] || 'Auteur inconnu', y: d.first_publish_year || null, p: d.number_of_pages_median || null, g: genres(d.subject), isbn: isbn || null, cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null }));
 }
+/** Apple Livres : éditions françaises, images de 1400 à 2000 px, lisibles par l'appli donc comparables à la photo. Limité à une vingtaine de recherches par minute. */
+export async function apple(q) {
+  try {
+    const r = await net(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=40&term=${encodeURIComponent(q)}`); if (!r.ok) return [];
+    return ((await r.json()).results || []).filter(d => d.artworkUrl100 && d.trackName).map(d => ({ id: 'ap-' + d.trackId, t: d.trackName.replace(/ - (Tome|Prix|Grand Prix|L'intégrale|Edition|Édition).*$/i, ''), a: d.artistName || 'Auteur inconnu', y: +(d.releaseDate || '').slice(0, 4) || null, g: genres(d.genres), cover: d.artworkUrl100.replace(/\/[^/]+$/, '/2000x3200bb.jpg'), isbn: d.artworkUrl100.match(/\/(97[89]\d{10})/)?.[1] || null, pub: 'Apple Livres' }));
+  } catch { return []; }
+}
+/** Même édition (ISBN) chez Google : souvent l'original de l'éditeur, 1500 px et plus */
+export async function byIsbn(isbn) { const k = await conf(); if (!k || !isbn) return null; try { const r = await net(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&country=FR&key=${k}`), v = r.ok && (await r.json()).items?.find(i => i.volumeInfo.imageLinks); return v ? `https://books.google.com/books/content?id=${v.id}&printsec=frontcover&img=1&zoom=3` : null; } catch { return null; } }
 /** Toutes les couvertures officielles d'un titre : [{cover, pub, y, isbn, fr}] */
 export async function editions(t, a) {
   const k = await conf(), last = a.split(',')[0].trim().split(/\s+/).pop(), out = [];
   await Promise.allSettled([k && (async () => {
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=40&country=FR&q=${encodeURIComponent(`intitle:"${t}" inauthor:"${last}"`)}&key=${k}`); if (!r.ok) return;
-    for (const { id, volumeInfo: v } of (await r.json()).items || []) if (v.imageLinks) out.push({ cover: `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&fife=w800`, pub: v.publisher || '', y: (v.publishedDate || '').slice(0, 4), isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, fr: v.language === 'fr' });
+    const r = await net(`https://www.googleapis.com/books/v1/volumes?maxResults=40&country=FR&q=${encodeURIComponent(`intitle:"${t}" inauthor:"${last}"`)}&key=${k}`); if (!r.ok) return;
+    for (const { id, volumeInfo: v } of (await r.json()).items || []) if (v.imageLinks) out.push({ cover: `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=3`, pub: v.publisher || '', y: (v.publishedDate || '').slice(0, 4), isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, fr: v.language === 'fr' });
   })(), (async () => {
-    const r = await fetch(`https://openlibrary.org/search.json?limit=2&fields=key&q=${encodeURIComponent(t + ' ' + a)}`); if (!r.ok) return;
-    for (const w of (await r.json()).docs || []) { const e = await fetch(`https://openlibrary.org${w.key}/editions.json?limit=200`); if (!e.ok) continue; for (const d of (await e.json()).entries || []) if (d.covers?.[0] > 0) out.push({ cover: `https://covers.openlibrary.org/b/id/${d.covers[0]}-L.jpg`, pub: d.publishers?.[0] || '', y: (d.publish_date || '').match(/\d{4}/)?.[0] || '', isbn: d.isbn_13?.[0] || null, fr: !!d.languages?.some(l => /fre/.test(l.key)) }); }
+    const r = await net(`https://openlibrary.org/search.json?limit=2&fields=key&q=${encodeURIComponent(t + ' ' + a)}`); if (!r.ok) return;
+    for (const w of (await r.json()).docs || []) { const e = await net(`https://openlibrary.org${w.key}/editions.json?limit=200`); if (!e.ok) continue; for (const d of (await e.json()).entries || []) if (d.covers?.[0] > 0) out.push({ cover: `https://covers.openlibrary.org/b/id/${d.covers[0]}-L.jpg`, pub: d.publishers?.[0] || '', y: (d.publish_date || '').match(/\d{4}/)?.[0] || '', isbn: d.isbn_13?.[0] || null, fr: !!d.languages?.some(l => /fre/.test(l.key)) }); }
+  })(), (async () => {
+    for (const d of await apple(t + ' ' + last)) if (norm(d.t).includes(norm(t)) && norm(d.a).includes(norm(last))) out.push({ cover: d.cover, pub: d.pub, y: String(d.y || ''), isbn: d.isbn, fr: true });
   })()]);
   const seen = new Set(); return out.filter(e => !seen.has(e.cover) && seen.add(e.cover)).sort((x, y) => y.fr - x.fr).slice(0, 60);
 }

@@ -22,7 +22,7 @@ test('My Clippings.txt', () => {
 });
 import * as G from '../public/game.js';
 test('quiz et reliques cohérents', () => {
-  for (const b of CATALOG) { const q = G.bookQuiz(b, demo()); assert.equal(q.length, 3, b.t); for (const x of q) { assert.equal(x.a.length, 4, x.q); assert.equal(new Set(x.a).size, 4, x.q); assert.ok(x.a.includes(x.ok)); assert.ok(x.q.length > 8); } }
+  for (const b of CATALOG) { const q = G.bookQuiz(b, demo()); assert.equal(q.length, 5, b.t); for (const x of q) { assert.equal(x.a.length, 4, x.q); assert.equal(new Set(x.a).size, 4, x.q); assert.ok(x.a.includes(x.ok)); assert.ok(x.q.length > 8); } }
   for (const r of G.RELICS) assert.ok(CATALOG.some(b => b.t === r.t) && r.s, r.t);
   assert.equal(G.dailyQuiz(demo().filter(b => b.st === 'lu')).length, 5); assert.ok(CATALOG.every(b => G.country(b.a)), CATALOG.filter(b => !G.country(b.a)).map(b => b.a).join());
   assert.equal(G.trophies(demo(), {}).length, 12); assert.equal(G.defis(demo(), {}).length, 5);
@@ -43,3 +43,10 @@ test('quadrilatère : retrouve les coins malgré les bords émoussés', async ()
   const { quad } = await import('../public/cover.js'), Q = quad([[12, 10], [10, 12], [88, 14], [90, 17], [84, 95], [80, 97], [16, 90], [14, 88], [50, 50]]);
   [[10, 10], [90, 14], [84, 97], [14, 90]].forEach((c, i) => assert.ok(Math.hypot(Q[i][0] - c[0], Q[i][1] - c[1]) < 4, JSON.stringify(Q)));
 });
+test('quiz : cinq questions, quatre réponses distinctes', async () => {
+  const G = await import('../public/game.js'), D = demo();
+  for (const b of CATALOG) { const q = G.bookQuiz(b, D); assert.equal(q.length, 5, b.t); for (const x of q) { assert.equal(new Set(x.a).size, 4, b.t + ' / ' + x.q); assert.ok(x.a.includes(x.ok)); } assert.equal(new Set(q.map(x => x.q)).size, 5, b.t); }
+  assert.deepEqual([0, 2, 3, 4, 5].map(G.tier), [0, 0, 1, 2, 3]);
+  assert.equal(G.locked({ lock: 1000 + 7 * 864e5 }, 1000), 7); assert.equal(G.locked({ lock: 1000 }, 1000), 0); assert.equal(G.locked({}), 0);
+});
+test('recherches tirées d\'une couverture mal lue', async () => { const { asks } = await import('../public/lib.js'); const q = asks('FREÏÜ\nVAR\nse bûrs vite et\n-<reviens tard\nmét\nHu. SES es,\n\nses\nreviens targ\nvite\nFlammarion\npe'); assert.ok(q.length <= 4 && q.some(s => /reviens/.test(s)), q.join('|')); assert.equal(q[0], 'vite reviens'); assert.deepEqual(asks('+\n4\n|'), []); });
