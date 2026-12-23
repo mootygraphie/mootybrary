@@ -6,7 +6,7 @@ const tx = async (m, f) => { const d = await idb(); return new Promise((ok, ko) 
 
 export function demoStore() {
   let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch { }
-  s ??= { books: demo(), meta: { skin: 'nebuleuse', slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 0 }, res: {} };
+  s ??= { books: demo(), meta: { slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 0 }, res: {} };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
   return {
     live: false,
@@ -42,7 +42,7 @@ export async function fireStore() {
         uid = u.uid; let b0 = false;
         const go = () => b0 && meta && cb(books, meta), err = e => out(e.code === 'permission-denied' ? 'Ce compte n\'a pas accès à cette bibliothèque.' : 'Connexion à la base impossible.');
         stop = [F.onSnapshot(F.collection(db, 'users', uid, 'books'), q => { books = q.docs.map(d => d.data()).sort((x, y) => (y.date || '').localeCompare(x.date || '')); b0 = true; go(); }, err),
-          F.onSnapshot(at('meta', 'main'), d => { meta = d.data() || { skin: 'nebuleuse', slug: 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 12), name: (u.displayName || 'Moi').split(' ')[0], no: [] }; if (!d.exists()) F.setDoc(at('meta', 'main'), meta).catch(this.onError); go(); }, err)];
+          F.onSnapshot(at('meta', 'main'), d => { meta = d.data() || { slug: 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 12), name: (u.displayName || 'Moi').split(' ')[0], no: [] }; if (!d.exists()) F.setDoc(at('meta', 'main'), meta).catch(this.onError); go(); }, err)];
       });
     },
     put(b) { F.setDoc(at('books', b.id), b).catch(this.onError); }, del(id) { F.deleteDoc(at('books', id)).catch(this.onError); }, meta(m) { F.setDoc(at('meta', 'main'), m).catch(this.onError); },
@@ -67,11 +67,23 @@ export async function online(q, isbn) {
   const k = await conf();
   if (k) try {
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR${isbn ? '' : '&langRestrict=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}&key=${k}`);
-    if (r.ok) { const l = ((await r.json()).items || []).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=3` : null })); if (l.length) return l; }
+    if (r.ok) { const l = ((await r.json()).items || []).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&fife=w800` : null })); if (l.length) return l; }
   } catch { }
   const r = await fetch(`https://openlibrary.org/search.json?limit=20&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject${isbn ? '' : '&lang=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}`);
   if (!r.ok) throw Error('réseau');
   return ((await r.json()).docs || []).map(d => ({ id: 'o-' + d.key.split('/').pop(), t: d.title, a: d.author_name?.[0] || 'Auteur inconnu', y: d.first_publish_year || null, p: d.number_of_pages_median || null, g: genres(d.subject), isbn: isbn || null, cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null }));
+}
+/** Toutes les couvertures officielles d'un titre : [{cover, pub, y, isbn, fr}] */
+export async function editions(t, a) {
+  const k = await conf(), last = a.split(',')[0].trim().split(/\s+/).pop(), out = [];
+  await Promise.allSettled([k && (async () => {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=40&country=FR&q=${encodeURIComponent(`intitle:"${t}" inauthor:"${last}"`)}&key=${k}`); if (!r.ok) return;
+    for (const { id, volumeInfo: v } of (await r.json()).items || []) if (v.imageLinks) out.push({ cover: `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&fife=w800`, pub: v.publisher || '', y: (v.publishedDate || '').slice(0, 4), isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, fr: v.language === 'fr' });
+  })(), (async () => {
+    const r = await fetch(`https://openlibrary.org/search.json?limit=2&fields=key&q=${encodeURIComponent(t + ' ' + a)}`); if (!r.ok) return;
+    for (const w of (await r.json()).docs || []) { const e = await fetch(`https://openlibrary.org${w.key}/editions.json?limit=200`); if (!e.ok) continue; for (const d of (await e.json()).entries || []) if (d.covers?.[0] > 0) out.push({ cover: `https://covers.openlibrary.org/b/id/${d.covers[0]}-L.jpg`, pub: d.publishers?.[0] || '', y: (d.publish_date || '').match(/\d{4}/)?.[0] || '', isbn: d.isbn_13?.[0] || null, fr: !!d.languages?.some(l => /fre/.test(l.key)) }); }
+  })()]);
+  const seen = new Set(); return out.filter(e => !seen.has(e.cover) && seen.add(e.cover)).sort((x, y) => y.fr - x.fr).slice(0, 60);
 }
 const MAP = { sf: /science.?fiction/i, fantasy: /fantasy/i, dystopie: /dystop/i, policier: /detective|myster|crime|polic/i, horreur: /horror|horreur/i, romance: /romance|love stor/i, histoire: /histor/i, humour: /humo/i, aventure: /adventure|aventure/i, classique: /classic/i, 'space opera': /space opera|interplanetary/i, robots: /robot/i };
 const genres = s => { const j = (s || []).join('|'); return Object.keys(MAP).filter(k => MAP[k].test(j)); };

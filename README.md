@@ -1,6 +1,6 @@
 # Mootybrary
 
-Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations, stockage d'EPUB, quiz, reliques à collectionner et citations lues en photo. Huit designs au choix, pensés pour le téléphone.
+Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations, stockage d'EPUB, quiz, reliques à collectionner et citations lues en photo. Pensé pour le téléphone.
 
 Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google réservée à un seul compte. Hors de Firebase, l'appli s'ouvre en mode démo et garde tout dans le navigateur.
 
@@ -22,6 +22,7 @@ Après une modification de `firestore.rules`, relance `bash installer.sh` : GitH
 - La liste de souhaits publique ne contient que les livres souhaités et le prénom affiché. Seul qui a le lien peut la lire.
 - Le code-barres est lu sur l'appareil (BarcodeDetector ou ZXing, Apache 2.0, dans `public/vendor/`).
 
+- Photo d'une couverture : l'appareil repère les bords, redresse l'image, lit le texte, puis compare aux éditions de Google Livres et d'Open Library. La photo ne quitte pas l'appareil ; seuls les mots lus servent à la recherche. Sans couverture officielle, la photo redressée est rangée dans Firestore.
 - Les photos de pages sont lues sur l'appareil (Tesseract, Apache 2.0, dans `public/ocr/`).
 - Les couvertures viennent de Google Livres et d'Open Library. Quand il n'y en a pas, l'appli en dessine une. Le dossier `public/covers/`, utilisé par la seule démo, n'est pas dans le dépôt.
 

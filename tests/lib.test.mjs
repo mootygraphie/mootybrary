@@ -28,3 +28,18 @@ test('quiz et reliques cohérents', () => {
   assert.equal(G.trophies(demo(), {}).length, 12); assert.equal(G.defis(demo(), {}).length, 5);
 });
 test('série de jours', () => { let m = G.played({}, '2026-03-01', 3); m = G.played(m, '2026-03-02', 5); m = G.played(m, '2026-03-02', 1); assert.equal(m.streak, 2); assert.equal(m.quizOk, 9); assert.equal(G.played(m, '2026-03-09', 0).streak, 1); });
+
+test('nom de famille et lecture de couverture', async () => {
+  const { surname, heard } = await import('../public/lib.js');
+  assert.deepEqual(['Ursula K. Le Guin', 'Antoine de Saint-Exupéry', 'Liu Cixin', 'Emily St. John Mandel', 'Homère'].map(a => surname(a)[0]), ['Le Guin', 'Saint-Exupéry', 'Liu', 'Mandel', 'Homère']);
+  assert.ok(heard('xx FRANK HERBERI\nDUNE', { t: 'Dune', a: 'Frank Herbert' }) > .9); assert.ok(heard('Fondation Asimov', { t: 'Dune', a: 'Frank Herbert' }) < .1);
+});
+test('homographie : les coins tombent sur les coins', async () => {
+  const { homography } = await import('../public/cover.js'), P = [[.1, .2], [.8, .1], [.9, .95], [.2, .8]], m = homography(P);
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach((c, i) => m(...c).forEach((v, k) => assert.ok(Math.abs(v - P[i][k]) < 1e-9)));
+});
+
+test('quadrilatère : retrouve les coins malgré les bords émoussés', async () => {
+  const { quad } = await import('../public/cover.js'), Q = quad([[12, 10], [10, 12], [88, 14], [90, 17], [84, 95], [80, 97], [16, 90], [14, 88], [50, 50]]);
+  [[10, 10], [90, 14], [84, 97], [14, 90]].forEach((c, i) => assert.ok(Math.hypot(Q[i][0] - c[0], Q[i][1] - c[1]) < 4, JSON.stringify(Q)));
+});

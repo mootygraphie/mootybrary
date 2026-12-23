@@ -80,3 +80,18 @@ export function clippings(txt) {
   }
   return [...out.values()];
 }
+
+/** « Ursula K. Le Guin » -> ['Le Guin', 'Ursula K.'] ; les noms chinois gardent leur ordre */
+const PART = new Set('le la du des van von der den mc mac saint'.split(' ')), CHINE = new Set('liu wang zhang li chen mo yu cao jin gu chi hao'.split(' '));
+export function surname(a) {
+  const w = a.split(',')[0].trim().split(/\s+/).filter((x, i, l) => !(i && i === l.length - 1 && /^(jr|sr|ii|iii)\.?$/i.test(x)));
+  if (w.length === 2 && CHINE.has(norm(w[0]))) return [w[0], w[1]];
+  let i = w.length - 1; while (i > 1 && PART.has(norm(w[i - 1]))) i--;
+  return [w.slice(i).join(' '), w.slice(0, i).join(' ')];
+}
+/** Part des mots du titre et de l'auteur retrouvés dans un texte lu, à une faute près (0..1) */
+const near = (a, b) => { if (a === b) return true; if (a.length < 5 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) if (a[i] === b[j]) i++, j++; else { if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else i++, j++; } return e + a.length - i + b.length - j <= 1; };
+export function heard(text, b) {
+  const T = [...new Set(norm(text).split(' '))], f = s => { const w = norm(s).split(' ').filter(x => x.length > 2 || /\d/.test(x)); return w.length ? w.reduce((n, x) => n + (T.some(t => near(x, t)) ? x.length : 0), 0) / w.reduce((n, x) => n + x.length, 0) : 0; };
+  return f(b.t) * .6 + f(surname(b.a)[0]) * .4;
+}

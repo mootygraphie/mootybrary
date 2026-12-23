@@ -17,14 +17,21 @@ async function prepare(file) {
 
 let engine = null, tell = () => {};
 /** onStep(0..1) suit le chargement puis la lecture */
-export async function read(file, onStep) {
+export async function read(file, onStep, mode = '3') {
   tell = onStep;
   const base = new URL('ocr/', document.baseURI).href, cv = await prepare(file);
   engine ??= import('./ocr/tesseract.esm.min.js').then(m => (m.createWorker ?? m.default.createWorker)('fra', 1, { workerPath: base + 'worker.min.js', corePath: base + 'tesseract-core-simd-lstm.wasm.js', langPath: base.replace(/\/$/, ''), workerBlobURL: false,
     logger: m => tell(m.status === 'recognizing text' ? .3 + m.progress * .7 : Math.min(.28, .1 + m.progress * .15)) })).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1' }); return w; });
-  try { const w = await engine, { data } = await w.recognize(cv); return data.text; }
+  try { const w = await engine; await w.setParameters({ tessedit_pageseg_mode: mode }); const { data } = await w.recognize(cv); return data.text; }
   catch (e) { engine = null; throw e; }
 }
 
 /** Texte brut -> phrases à cocher, césures recollées */
 export const phrases = t => t.replace(/(\p{L})[-\u00ad]\s*\n\s*(\p{Ll})/gu, '$1$2').replace(/\s+/g, ' ').trim().split(/(?<=[.!?…»])\s+(?=[\p{Lu}«—-])/u).map(s => s.trim()).filter(s => (s.match(/\p{L}/gu) || []).length > 3);
+
+/** Texte d'une couverture : lettres claires ou sombres, éparpillées */
+export async function readCover(c, onStep) {
+  const n = document.createElement('canvas'); n.width = c.width; n.height = c.height; const x = n.getContext('2d'); x.filter = 'invert(1)'; x.drawImage(c, 0, 0);
+  if (x.filter !== 'invert(1)') { x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; x.fillRect(0, 0, n.width, n.height); }
+  return await read(c, p => onStep(p / 2), '11') + '\n' + await read(n, p => onStep(.5 + p / 2), '11');
+}
