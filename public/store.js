@@ -1,0 +1,77 @@
+// Deux implémentations de la même interface : démo (ce navigateur) et Firebase.
+import { demo } from './data.js';
+const KEY = 'mootybrary1';
+const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('mootybrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('epub'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+const tx = async (m, f) => { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('epub', m), r = f(t.objectStore('epub')); t.oncomplete = () => ok(r.result); t.onerror = () => ko(t.error); }); };
+
+export function demoStore() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch { }
+  s ??= { books: demo(), meta: { skin: 'orbite', slug: 'mooty', name: 'Mooty', no: [], votes: {} }, res: {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
+  return {
+    live: false,
+    async open(cb) { cb(s.books, s.meta); },
+    put(b) { const i = s.books.findIndex(x => x.id === b.id); i < 0 ? s.books.unshift(b) : s.books[i] = b; save(); },
+    del(id) { s.books = s.books.filter(b => b.id !== id); save(); },
+    meta(m) { s.meta = m; save(); },
+    putEpub: (id, file) => tx('readwrite', o => o.put(file, id)), getEpub: id => tx('readonly', o => o.get(id)), delEpub: id => tx('readwrite', o => o.delete(id)),
+    async publish() { }, async wishlist() { return { name: s.meta.name, items: s.books.filter(b => b.st === 'wish'), res: s.res }; },
+    async reserve(slug, id, by) { s.res[id] = { by }; save(); }, async resetRes() { s.res = {}; save(); },
+    reset() { try { localStorage.removeItem(KEY); } catch { } location.reload(); }
+  };
+}
+
+const V = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-', CHUNK = 700_000;
+export async function fireStore() {
+  const [A, U, F, cfg] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore.js'),
+    fetch('/__/firebase/init.json').then(r => { if (!r.ok) throw Error('config'); return r.json(); })]);
+  const app = A.initializeApp(cfg), auth = U.getAuth(app);
+  const db = F.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+  if (location.hostname === 'localhost') { U.connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, 'localhost', 8080); }
+  let uid, books = [], meta = null, stop = [];
+  const at = (...p) => F.doc(db, 'users', uid, ...p), chunks = id => F.collection(db, 'users', uid, 'epubs', id, 'chunks');
+  const wl = slug => F.doc(db, 'wishlists', slug), res = slug => F.collection(db, 'wishlists', slug, 'res');
+  return {
+    live: true, auth, onError: () => { },
+    login: () => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return U.signInWithPopup(auth, p); },
+    logout: () => U.signOut(auth),
+    open(cb, out) {
+      U.onAuthStateChanged(auth, u => {
+        stop.forEach(f => f()); stop = []; books = []; meta = null;
+        if (!u) return out();
+        uid = u.uid; let b0 = false;
+        const go = () => b0 && meta && cb(books, meta), err = e => out(e.code === 'permission-denied' ? 'Ce compte n\'a pas accès à cette bibliothèque.' : 'Connexion à la base impossible.');
+        stop = [F.onSnapshot(F.collection(db, 'users', uid, 'books'), q => { books = q.docs.map(d => d.data()).sort((x, y) => (y.date || '').localeCompare(x.date || '')); b0 = true; go(); }, err),
+          F.onSnapshot(at('meta', 'main'), d => { meta = d.data() || { skin: 'orbite', slug: 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 12), name: (u.displayName || 'Moi').split(' ')[0], no: [], votes: {} }; if (!d.exists()) F.setDoc(at('meta', 'main'), meta).catch(this.onError); go(); }, err)];
+      });
+    },
+    put(b) { F.setDoc(at('books', b.id), b).catch(this.onError); }, del(id) { F.deleteDoc(at('books', id)).catch(this.onError); }, meta(m) { F.setDoc(at('meta', 'main'), m).catch(this.onError); },
+    // L'EPUB est découpé en morceaux de 700 Ko : gratuit, sans Cloud Storage ni carte bancaire.
+    async putEpub(id, file) {
+      await this.delEpub(id); const u = new Uint8Array(await file.arrayBuffer());
+      for (let i = 0; i * CHUNK < u.length; i++) await F.setDoc(F.doc(chunks(id), String(i).padStart(4, '0')), { b: F.Bytes.fromUint8Array(u.slice(i * CHUNK, (i + 1) * CHUNK)) });
+    },
+    async getEpub(id) { const q = await F.getDocs(chunks(id)); return q.empty ? null : new Blob(q.docs.map(d => d.data().b.toUint8Array()), { type: 'application/epub+zip' }); },
+    async delEpub(id) { for (const d of (await F.getDocs(chunks(id))).docs) await F.deleteDoc(d.ref); },
+    // Copie publique : seulement les champs utiles à qui veut offrir un livre.
+    publish: (m, items) => F.setDoc(wl(m.slug), { owner: uid, name: m.name, ids: items.map(b => b.id), items: items.map(b => ({ id: b.id, t: b.t, a: b.a, y: b.y || null, isbn: b.isbn || null, cover: b.cover || null, cultura: b.cultura || null, prio: b.prio || 1, wn: b.wn || '' })) }),
+    async wishlist(slug) { const d = await F.getDoc(wl(slug)); if (!d.exists()) return null; const q = await F.getDocs(res(slug)); return { ...d.data(), res: Object.fromEntries(q.docs.map(x => [x.id, x.data()])) }; },
+    reserve: (slug, id, by) => F.setDoc(F.doc(res(slug), id), { by, at: F.serverTimestamp() }),
+    async resetRes(slug) { for (const d of (await F.getDocs(res(slug))).docs) await F.deleteDoc(d.ref); }
+  };
+}
+
+// Recherche en ligne (version déployée) : Google Livres si une clé est configurée, sinon Open Library.
+let key; const conf = () => key ??= fetch('config.json').then(r => r.ok ? r.json() : {}).then(c => c.booksKey || '').catch(() => '');
+export async function online(q, isbn) {
+  const k = await conf();
+  if (k) try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR${isbn ? '' : '&langRestrict=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}&key=${k}`);
+    if (r.ok) { const l = ((await r.json()).items || []).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks?.thumbnail?.replace('http:', 'https:') || null })); if (l.length) return l; }
+  } catch { }
+  const r = await fetch(`https://openlibrary.org/search.json?limit=20&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject${isbn ? '' : '&lang=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}`);
+  if (!r.ok) throw Error('réseau');
+  return ((await r.json()).docs || []).map(d => ({ id: 'o-' + d.key.split('/').pop(), t: d.title, a: d.author_name?.[0] || 'Auteur inconnu', y: d.first_publish_year || null, p: d.number_of_pages_median || null, g: genres(d.subject), isbn: isbn || null, cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null }));
+}
+const MAP = { sf: /science.?fiction/i, fantasy: /fantasy/i, dystopie: /dystop/i, policier: /detective|myster|crime|polic/i, horreur: /horror|horreur/i, romance: /romance|love stor/i, histoire: /histor/i, humour: /humo/i, aventure: /adventure|aventure/i, classique: /classic/i, 'space opera': /space opera|interplanetary/i, robots: /robot/i };
+const genres = s => { const j = (s || []).join('|'); return Object.keys(MAP).filter(k => MAP[k].test(j)); };

@@ -1,0 +1,22 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { isbn13, cultura, recommend, duel, diet, readEpub, same } from '../public/lib.js';
+import { CATALOG, demo } from '../public/data.js';
+import { execFileSync } from 'node:child_process'; import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os';
+test('isbn', () => { assert.equal(isbn13('978-2-266-32048-1'), '9782266320481'); assert.equal(isbn13('9782266320482'), null); assert.equal(isbn13('080442957X'), '9780804429573'); assert.equal(isbn13('abc'), null); });
+test('cultura', () => { assert.match(cultura({ t: 'A & B', a: 'C' }), /A%20%26%20B%20C$/); assert.equal(cultura({ cultura: 'https://www.cultura.com/p-dune-12628787.html' }), 'https://www.cultura.com/p-dune-12628787.html'); assert.doesNotMatch(cultura({ t: 'x', a: '', cultura: 'https://evil.com/?cultura.com' }), /evil/); });
+test('catalogue sans doublon', () => assert.equal(new Set(CATALOG.map(b => b.id)).size, CATALOG.length));
+test('démo complète', () => assert.ok(demo().every(b => b.id && b.a && b.st)));
+test('reco : exclut ce que j\'ai, explique pourquoi', () => { const d = demo(), r = recommend(d, CATALOG); assert.ok(r.length > 5); assert.ok(r.every(c => c.because && !d.some(b => same(b, c)))); });
+test('duel et régime', () => { const [a, b] = duel({}, {}); assert.ok(a > 1000 && b < 1000); assert.ok(diet(demo()).months > 0); assert.equal(diet([]).months, null); });
+test('epub', async () => {
+  const d = mkdtempSync(tmpdir() + '/epub'); mkdirSync(d + '/META-INF');
+  writeFileSync(d + '/META-INF/container.xml', '<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>');
+  writeFileSync(d + '/c.opf', '<package><metadata><dc:title>L&apos;Été &amp; moi</dc:title><dc:creator id="x">Zoé Test</dc:creator><dc:identifier>urn:isbn:9782266320481</dc:identifier></metadata></package>'.repeat(1) + ' '.repeat(3000));
+  execFileSync('python3', ['-c', 'import zipfile;z=zipfile.ZipFile("t.epub","w",8);z.write("META-INF/container.xml");z.write("c.opf")'], { cwd: d });
+  const f = readFileSync(d + '/t.epub'); assert.deepEqual(await readEpub(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)), { t: "L'Été & moi", a: 'Zoé Test', isbn: '9782266320481' });
+});
+import { clippings } from '../public/lib.js';
+test('My Clippings.txt', () => {
+  const r = clippings('\uFEFFDune (Herbert, Frank)\r\n- Votre surlignement sur la page 42 | emplacement 640-641 | Ajouté le lundi 3 mars 2025 21:04:11\r\n\r\nLe sable.\r\n==========\r\nDune (Herbert, Frank)\r\n- Votre signet sur la page 90 | emplacement 1300 | Ajouté le mardi 1 avril 2025 08:00:00\r\n\r\n\r\n==========\r\nSilo (Wool) (Hugh Howey)\r\n- Your Highlight on Location 12-13 | Added on Sunday, February 2, 2025 9:00:00 PM\r\n\r\nDown deep.\r\n==========\r\n');
+  assert.deepEqual(r, [{ t: 'Dune', a: 'Frank Herbert', quotes: ['Le sable.'], page: 90, date: '2025-04-01' }, { t: 'Silo (Wool)', a: 'Hugh Howey', quotes: ['Down deep.'], page: 0, date: '2025-02-02' }]);
+});

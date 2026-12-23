@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // installer.sh remplace ADRESSE_AUTORISEE dans une copie locale, jamais envoyée sur GitHub.
+    function moi() {
+      return request.auth != null && request.auth.token.email == 'ADRESSE_AUTORISEE' && request.auth.token.email_verified == true;
+    }
+    // Livres, réglages et EPUB : privés.
+    match /users/{uid}/{doc=**} { allow read, write: if moi() && request.auth.uid == uid; }
+    // Liste de souhaits : lisible par qui a le lien, jamais listable.
+    match /wishlists/{slug} {
+      allow get: if true;
+      allow write: if moi();
+      match /res/{item} {
+        allow read: if true;
+        // Un visiteur réserve un livre de la liste une seule fois, sans pouvoir modifier ni effacer.
+        allow create: if request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string
+          && request.resource.data.by.size() > 0 && request.resource.data.by.size() <= 40 && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/wishlists/$(slug)).data.ids.hasAny([item]);
+        allow delete: if moi();
+      }
+    }
+  }
+}

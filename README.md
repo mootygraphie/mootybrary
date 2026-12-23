@@ -1,0 +1,28 @@
+# Mootybrary
+
+Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations et stockage d'EPUB. Huit designs au choix.
+
+Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google réservée à un seul compte. Hors de Firebase, l'appli s'ouvre en mode démo et garde tout dans le navigateur.
+
+**Aucune adresse e-mail ni donnée personnelle ne doit être ajoutée à ce dépôt.**
+
+## Installer
+
+1. Ouvre https://shell.cloud.google.com avec le compte Google qui aura accès à l'appli.
+2. Connecte GitHub : `gh auth login` (GitHub.com, HTTPS, puis le navigateur).
+3. Récupère le dépôt avec `git clone`, puis entre dans son dossier.
+4. Lance `bash installer.sh` (ou `bash installer.sh autre-nom` pour une autre adresse que mootybrary.web.app).
+
+Le script crée le projet Firebase, la base, les règles, la connexion Google et la clé Google Livres, met le site en ligne, puis branche le déploiement : chaque modification sur `main` est publiée.
+Après une modification de `firestore.rules`, relance `bash installer.sh` : GitHub ne publie que le site.
+
+## Bon à savoir
+
+- Les EPUB sont découpés en morceaux de 700 Ko dans Firestore, privés, 20 Mo maximum par fichier. Pas besoin de Cloud Storage ni de carte bancaire. L'offre gratuite de Firestore plafonne à 1 Go au total.
+- La liste de souhaits publique ne contient que les livres souhaités et le prénom affiché. Seul qui a le lien peut la lire.
+- Le code-barres est lu sur l'appareil (BarcodeDetector ou ZXing, Apache 2.0, dans `public/vendor/`).
+
+## Développer
+
+- Tests : `node --test tests/*.test.mjs`
+- En local : `npx firebase-tools emulators:start --project demo-mooty`, puis http://localhost:5000

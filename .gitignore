@@ -1,0 +1,8 @@
+.site
+.firebaserc
+firebase.local.json
+firestore.local.rules
+public/config.json
+node_modules
+*.log
+.firebase
