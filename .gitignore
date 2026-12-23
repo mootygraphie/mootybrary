@@ -6,3 +6,4 @@ public/config.json
 node_modules
 *.log
 .firebase
+public/covers/

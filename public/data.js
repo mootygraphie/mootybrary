@@ -57,8 +57,9 @@ Le Petit Prince|Antoine de Saint-Exupéry|1943|100|classique,français,voyage,é
 Kafka sur le rivage|Haruki Murakami|2002|640|réalité trouble,voyage,émotion
 Le Comte de Monte-Cristo|Alexandre Dumas|1846|1500|classique,français,aventure
 Vingt mille lieues sous les mers|Jules Verne|1870|620|sf,aventure,français,classique`;
+import { COVERS } from './covers.js';
 export const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-export const CATALOG = RAW.split('\n').map(l => l.split('|')).filter(l => +l[2]).map(([t, a, y, p, g]) => ({ id: slug(t + ' ' + a), t, a, y: +y, p: +p, g: g.split(',') }));
+export const CATALOG = RAW.split('\n').map(l => l.split('|')).filter(l => +l[2]).map(([t, a, y, p, g]) => ({ id: slug(t + ' ' + a), t, a, y: +y, p: +p, g: g.split(',') })).map(b => COVERS[b.id] ? { ...b, v: COVERS[b.id][0], col: COVERS[b.id][1] } : b);
 export const find = t => CATALOG.find(b => b.t === t);
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -69,24 +70,9 @@ export function demo() {
   Object.assign(lu[0], { note: 'Relu avant le film. Encore meilleur que dans mon souvenir.', quotes: ['La peur est la petite mort.'] });
   Object.assign(lu[2], { loan: { to: 'Camille', since: day(63) } });
   Object.assign(lu[4], { note: 'Rocky, meilleur personnage de l\'histoire des personnages.' });
+  const M = [3, 2, 3, 0, 3, 2, 1, 0, 2, 0, 0, 1, 3, 0, 0, 3, 3]; M.forEach((m, i) => { if (m) lu[i].medal = m, lu[i].won = day(3 + i * 11); });
+  Object.assign(lu[12], { quotes: ['Qui contrôle le passé contrôle l\'avenir.'] });
   return [mk('La Chute d\'Hypérion', { st: 'cours', page: 412, date: day(6) }), ...lu,
     ...['La Forêt sombre', 'Les Dépossédés', 'Solaris', 'Silo', 'Annihilation', 'L\'Espace d\'un an', 'Un psaume pour les recyclés sauvages', 'Kafka sur le rivage', 'Le Nom de la rose'].map((t, i) => mk(t, { st: 'pal', date: day(12 + i * 37) })),
     ...[['L\'Éveil du Léviathan', 3, 'En poche si possible'], ['La Main gauche de la nuit', 3, ''], ['Station Eleven', 2, ''], ['Le Nom du vent', 2, ''], ['La Zone du Dehors', 1, ''], ['22/11/63', 1, 'Pas pressé']].map(([t, prio, wn], i) => mk(t, { st: 'wish', prio, wn, date: day(5 + i * 9) }))];
 }
-// Les 15 idées. demo = 1 : utilisable dès maintenant.
-export const IDEAS = [
-  ['Oracle de la PAL', 'Une envie, un temps de lecture : il tire ton prochain livre au sort.', 1],
-  ['Rendez-vous à l\'aveugle', 'Un livre de ta PAL caché derrière trois indices. Tu acceptes avant de savoir.', 1],
-  ['Galaxie de lectures', 'Chaque auteur est une constellation, chaque livre une étoile plus grosse si tu l\'as aimé.', 1],
-  ['Duel de livres', 'Deux livres, un seul survit. Au fil des duels, ton vrai top se dessine.', 1],
-  ['Cadeaux sans gaffe', 'Tes proches réservent un souhait depuis le lien public. L\'appli te le cache.', 1],
-  ['Alerte doublon', 'Scanne en magasin : tu sais tout de suite si tu l\'as déjà, dans la PAL ou en souhait.', 1],
-  ['Régime PAL', 'À ton rythme, combien de mois pour finir la pile, et combien de livres tu peux encore acheter.', 1],
-  ['Capsule temporelle', 'Écris-toi un mot sur un livre. Il se rouvre dans un an.', 1],
-  ['Qui a mon livre ?', 'Le nom de l\'emprunteur et le nombre de jours écoulés, sans rancune.', 1],
-  ['EPUB reconnu tout seul', 'Dépose le fichier : titre et auteur sont lus dedans et la fiche se crée.', 1],
-  ['Citations en photo', 'Photographie une page, surligne : la phrase rejoint ton carnet.', 0],
-  ['Rétrospective de l\'année', 'Ton année en dix images à partager, façon générique de film.', 0],
-  ['Passeport de lecture', 'Un tampon par pays d\'auteur, et des idées pour les cases vides.', 0],
-  ['Bande-son', 'Une ambiance sonore par genre : pont de vaisseau, pluie, bibliothèque.', 0],
-  ['Lecture à deux', 'Tu lis le même livre qu\'un ami. Ses commentaires se débloquent quand tu atteins sa page.', 0]];

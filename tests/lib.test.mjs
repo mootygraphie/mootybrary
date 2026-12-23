@@ -20,3 +20,11 @@ test('My Clippings.txt', () => {
   const r = clippings('\uFEFFDune (Herbert, Frank)\r\n- Votre surlignement sur la page 42 | emplacement 640-641 | Ajouté le lundi 3 mars 2025 21:04:11\r\n\r\nLe sable.\r\n==========\r\nDune (Herbert, Frank)\r\n- Votre signet sur la page 90 | emplacement 1300 | Ajouté le mardi 1 avril 2025 08:00:00\r\n\r\n\r\n==========\r\nSilo (Wool) (Hugh Howey)\r\n- Your Highlight on Location 12-13 | Added on Sunday, February 2, 2025 9:00:00 PM\r\n\r\nDown deep.\r\n==========\r\n');
   assert.deepEqual(r, [{ t: 'Dune', a: 'Frank Herbert', quotes: ['Le sable.'], page: 90, date: '2025-04-01' }, { t: 'Silo (Wool)', a: 'Hugh Howey', quotes: ['Down deep.'], page: 0, date: '2025-02-02' }]);
 });
+import * as G from '../public/game.js';
+test('quiz et reliques cohérents', () => {
+  for (const b of CATALOG) { const q = G.bookQuiz(b, demo()); assert.equal(q.length, 3, b.t); for (const x of q) { assert.equal(x.a.length, 4, x.q); assert.equal(new Set(x.a).size, 4, x.q); assert.ok(x.a.includes(x.ok)); assert.ok(x.q.length > 8); } }
+  for (const r of G.RELICS) assert.ok(CATALOG.some(b => b.t === r.t) && r.s, r.t);
+  assert.equal(G.dailyQuiz(demo().filter(b => b.st === 'lu')).length, 5); assert.ok(CATALOG.every(b => G.country(b.a)), CATALOG.filter(b => !G.country(b.a)).map(b => b.a).join());
+  assert.equal(G.trophies(demo(), {}).length, 12); assert.equal(G.defis(demo(), {}).length, 5);
+});
+test('série de jours', () => { let m = G.played({}, '2026-03-01', 3); m = G.played(m, '2026-03-02', 5); m = G.played(m, '2026-03-02', 1); assert.equal(m.streak, 2); assert.equal(m.quizOk, 9); assert.equal(G.played(m, '2026-03-09', 0).streak, 1); });
