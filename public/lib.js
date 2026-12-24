@@ -106,9 +106,11 @@ export function clippings(txt) {
 
 /** « Ursula K. Le Guin » -> ['Le Guin', 'Ursula K.'] ; les noms chinois gardent leur ordre */
 const PART = new Set('le la du des van von der den mc mac saint'.split(' ')), CHINE = new Set('liu wang zhang li chen mo yu cao jin gu chi hao'.split(' '));
+let FAM = new Map(); // choix faits à la main : nom complet → [nom, prénom]
 export function surname(a) {
+  const own = FAM.get(norm(a)); if (own) return own;
   const w = a.split(',')[0].trim().split(/\s+/).filter((x, i, l) => !(i && i === l.length - 1 && /^(jr|sr|ii|iii)\.?$/i.test(x)));
-  if (w.length === 2 && CHINE.has(norm(w[0]))) return [w[0], w[1]];
+  if (w.length === 2 && CHINE.has(norm(w[0])) && !/^mo (?!yan)/.test(norm(a))) return [w[0], w[1]];
   let i = w.length - 1; while (i > 1 && PART.has(norm(w[i - 1]))) i--;
   return [w.slice(i).join(' '), w.slice(0, i).join(' ')];
 }
@@ -137,16 +139,24 @@ function kin(x, y) {
   if (!x.length || !y.length) return true; const [s, l] = x.length > y.length ? [y, x] : [x, y], ok = (a, b, i) => a === b || (a.length === 1 || b.length === 1) && a[0] === b[0] || (i ? near(a, b) : typo(a, b));
   if (!ok(s[0], l[0], 0)) return false; let j = 1; for (let i = 1; i < s.length; i++) { while (j < l.length && !ok(s[i], l[j], i)) j++; if (j++ >= l.length) return false; } return true;
 }
-/** Rassemble les écritures d'un même auteur. `sure` : noms de référence, préférés pour l'affichage. */
-export function gather(list, sure = []) {
-  const s = list.join('|') + sure.length; if (s === sig) return; sig = s; const known = new Set([...list.filter(a => !a.includes(',') && / /.test(a.trim())).map(a => norm(surname(a)[0])), ...[...sure, ...FAMOUS].map(a => norm(surname(a)[0]))]);
+/** Prénom, nom et coauteurs, pour la fiche */
+export function parts(b) {
+  const n = lead(b.a), P = String(b.a || '').split(/\s*[,;/&|]\s*|\s+(?:et|and|avec|with)\s+/i).filter(Boolean), [l, f] = b.nf && norm(n).endsWith(norm(b.nf)) ? [b.nf, n.slice(0, n.length - b.nf.length).trim()] : surname(n);
+  return { f, l, more: norm(P[0]) === norm(n) ? P.slice(1).join(', ') : '' };
+}
+/** Rassemble les écritures d'un même auteur. `sure` : noms de référence, préférés pour l'affichage. `fixed` : livres dont le nom a été réglé à la main, qui passent avant tout. */
+export function gather(list, sure = [], fixed = []) {
+  const s = list.join('|') + sure.length + fixed.map(b => b.a + '>' + b.nf).join('|'); if (s === sig) return; sig = s;
+  FAM = new Map(); const mine = new Set(); for (const b of fixed) { const { f, l } = parts(b), k = norm(f + ' ' + l); FAM.set(k, [l, f]); mine.add(k); } const known = new Set([...list.filter(a => !a.includes(',') && / /.test(a.trim())).map(a => norm(surname(a)[0])), ...[...sure, ...FAMOUS].map(a => norm(surname(a)[0]))]);
   const N = new Map(), put = (raw, ref) => { const n = lead(raw, known), k = norm(n), e = N.get(k) || { n, k, raws: new Set([k]), c: 0, ref: false }; if (ref) { e.ref = true; e.n = n; } else e.c++; e.raws.add(norm(raw)); N.set(k, e); };
-  [...sure, ...FAMOUS].forEach(a => put(a, true)); list.forEach(a => put(a)); const by = new Map();
+  [...sure, ...FAMOUS].forEach(a => put(a, true)); list.forEach(a => put(a)); const by = new Map(), turn = new Map(), firsts = new Set([...sure, ...FAMOUS].map(a => norm(a).split(' ')[0]));
+  for (const e of N.values()) { e.mine = mine.has(e.k); const k = bag(e.k).sort().join(' '); turn.set(k, [...(turn.get(k) || []), e]); } // « Crouch Blake » et « Blake Crouch »
+  for (const L of turn.values()) if (L.length > 1) { const [top, ...rest] = L.sort((x, y) => y.mine - x.mine || y.ref - x.ref || firsts.has(y.k.split(' ')[0]) - firsts.has(x.k.split(' ')[0]) || y.c - x.c); for (const e of rest) { top.c += e.c; e.raws.forEach(r => top.raws.add(r)); N.delete(e.k); } }
   for (const e of N.values()) { const [l, f] = surname(e.n), k = bag(l).filter((w, i, z) => z.length === 1 || /^(mc|mac)$/.test(w) || !PART.has(w)).join(''); e.f = bag(f).filter(w => !PART.has(w)); by.set(k, [...(by.get(k) || []), e]); }
   NAMES = new Map(); KIN = new Map();
   for (const L of by.values()) {
     const G = []; for (const e of L.sort((x, y) => y.f.join('').length - x.f.join('').length)) { const fit = G.filter(g => g.every(o => kin(o.f, e.f))).sort((x, y) => y.reduce((n, o) => n + o.c, 0) - x.reduce((n, o) => n + o.c, 0)); if (fit.length && (e.f.length || fit.length === 1)) fit[0].push(e); else G.push([e]); }
-    for (const g of G) { const best = [...g].sort((x, y) => y.ref - x.ref || y.c - x.c || y.n.length - x.n.length)[0].n, raws = g.flatMap(e => [...e.raws]); raws.forEach(r => NAMES.set(r, best)); KIN.set(norm(best), raws); }
+    for (const g of G) { const best = [...g].sort((x, y) => y.mine - x.mine || y.ref - x.ref || y.c - x.c || y.n.length - x.n.length)[0].n, raws = g.flatMap(e => [...e.raws]); raws.forEach(r => NAMES.set(r, best)); KIN.set(norm(best), raws); }
   }
 }
 /** Nom sous lequel ranger cet auteur */

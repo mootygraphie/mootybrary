@@ -120,3 +120,12 @@ test('noms : jamais en capitales', async () => {
   for (const [a, b] of [['Howard Philips LOVECRAFT', 'Howard Philips Lovecraft'], ['Howard Philips LOVECRAFT, Armel GAULME', 'Howard Philips Lovecraft, Armel Gaulme'], ['LOVECRAFT Howard Phillips', 'Howard Phillips Lovecraft'], ['LOVECRAFT, Howard Phillips', 'Howard Phillips Lovecraft'], ['STEPHEN KING', 'Stephen King'], ['Cormac McCARTHY', 'Cormac McCarthy'], ['Antoine DE SAINT-EXUPÉRY', 'Antoine de Saint-Exupéry'], ['Ursula K. LE GUIN', 'Ursula K. Le Guin'], ['Flann O\'BRIEN', 'Flann O\'Brien'], ['H. P. Lovecraft', 'H. P. Lovecraft'], ['J.K. Rowling', 'J.K. Rowling'], ['JK Rowling', 'JK Rowling'], ['Ursula K. Le Guin', 'Ursula K. Le Guin'], ['stephen king', 'Stephen King'], ['Frank Herbert, Michel Demuth', 'Frank Herbert, Michel Demuth'], ['Freida McFadden', 'Freida McFadden']]) { assert.equal(neat(a), b); assert.equal(neat(neat(a)), b); }
   for (const c of CATALOG) assert.equal(neat(c.a), c.a);
 });
+
+test('prénom et nom inversés : le choix fait à la main gagne', async () => {
+  const L = await import('../public/lib.js'), C = CATALOG.map(c => c.a), g = (l, fix = []) => { L.gather([...l, ...fix.map(b => b.a)], C, fix); return [...new Set([...l, ...fix.map(b => b.a)].map(a => L.surname(L.who(a)).join('|')))]; };
+  assert.deepEqual(g(['Crouch Blake', 'Blake Crouch', 'Blake Crouch']), ['Crouch|Blake']); assert.deepEqual(g(['Mo Hayder']), ['Hayder|Mo']); assert.deepEqual(g(['Mo Yan']), ['Mo|Yan']);
+  assert.deepEqual(g(['Crouch Blake', 'Crouch Blake'], [{ a: 'Blake Crouch', nf: 'Crouch' }]), ['Crouch|Blake']);
+  assert.deepEqual(g(['Li Shang', 'Shang Li'], [{ a: 'Li Shang', nf: 'Shang' }]), ['Shang|Li']); assert.deepEqual(g(['Li Shang'], [{ a: 'Shang Li', nf: 'Li' }]), ['Li|Shang']);
+  assert.deepEqual(g(['Emilia Pardo Bazan'], [{ a: 'Emilia Pardo Bazan', nf: 'Pardo Bazan' }]), ['Pardo Bazan|Emilia']); assert.deepEqual(g([], [{ a: 'Cixin Liu', nf: 'Cixin' }]).length, 1);
+  L.gather([], C); assert.deepEqual(L.parts({ a: 'Howard Phillips Lovecraft, Armel Gaulme' }), { f: 'Howard Phillips', l: 'Lovecraft', more: 'Armel Gaulme' }); assert.deepEqual(L.parts({ a: 'Homère' }), { f: '', l: 'Homère', more: '' });
+});
