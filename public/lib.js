@@ -1,6 +1,6 @@
 // Fonctions pures, testées dans tests/lib.test.mjs
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
+export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/[^a-z0-9]+/g, ' ').trim();
 export const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 13)) >>> 0; };
 export function isbn13(raw) {
   const s = String(raw ?? '').toUpperCase().replace(/[^0-9X]/g, '');
@@ -12,7 +12,7 @@ export function isbn13(raw) {
   }
   return null;
 }
-export const same = (x, y) => (x.isbn && x.isbn === y.isbn) || (norm(x.t) === norm(y.t) && norm(x.a) === norm(y.a));
+export const same = (x, y) => (x.isbn && x.isbn === y.isbn) || (norm(x.t) === norm(y.t) && norm(who(x.a)) === norm(who(y.a)));
 // Titres sous lesquels le même livre peut être rangé (titre original, ancienne traduction)
 const ALT = new Map(`blade runner=les androides revent ils de moutons electriques/do androids dream of electric sheep|1984=nineteen eighty four/mil neuf cent quatre vingt quatre|shining=l enfant lumiere/the shining|projet derniere chance=project hail mary|seul sur mars=the martian|le probleme a trois corps=the three body problem|la foret sombre=the dark forest|le messie de dune=dune messiah|la chute d hyperion=the fall of hyperion|fondation=foundation|les robots=i robot|neuromancien=neuromancer|le maitre du haut chateau=the man in the high castle|la main gauche de la nuit=the left hand of darkness|les depossedes=the dispossessed|le meilleur des mondes=brave new world|chroniques martiennes=the martian chronicles|la servante ecarlate=the handmaid s tale|la route=the road|silo=wool|des fleurs pour algernon=flowers for algernon|le guide du voyageur galactique=the hitchhiker s guide to the galaxy/h2g2|l eveil du leviathan=leviathan wakes/the expanse|la strategie ender=ender s game/le cycle d ender|2001 l odyssee de l espace=2001 a space odyssey|l espace d un an=the long way to a small angry planet|un psaume pour les recycles sauvages=a psalm for the wild built|le nom du vent=the name of the wind/chronique du tueur de roi|la huitieme couleur=the colour of magic|de bons presages=good omens|le hobbit=the hobbit/bilbo le hobbit/bilbo|l apprenti assassin=assassin s apprentice|le chateau de hurle=howl s moving castle/le chateau ambulant|ca=it|22 11 63=11 22 63|le nom de la rose=il nome della rosa|le crime de l orient express=murder on the orient express|le chien des baskerville=the hound of the baskervilles|les hommes qui n aimaient pas les femmes=the girl with the dragon tattoo|l etranger=the stranger|le petit prince=the little prince|kafka sur le rivage=kafka on the shore|vingt mille lieues sous les mers=20 000 lieues sous les mers/20000 lieues sous les mers`.split('|').map(l => l.split('=')).map(([k, v]) => [k, v.split('/')]));
 const NOISE = /^((tome|livre|volume|vol|t|partie|episode|numero|n) ?\d*|[ivx]+|\d{1,2}|l? ?integrale.*|roman|poche|edition.*|nouvelle (edition|traduction).*|texte integral|collector.*|coffret.*|illustree?)$/;
@@ -48,7 +48,7 @@ export function recommend(books, pool, no = []) {
     let score = 0, best = null, top = 0;
     for (const b of read) {
       const g = b.g || [], common = (c.g || []).filter(x => g.includes(x)).length;
-      const sim = common / Math.max(1, new Set([...g, ...(c.g || [])]).size) + (norm(b.a) === norm(c.a) ? .6 : 0);
+      const sim = common / Math.max(1, new Set([...g, ...(c.g || [])]).size) + (norm(who(b.a)) === norm(who(c.a)) ? .6 : 0);
       const v = sim * (b.r - 2.5); score += v;
       if (v > top) { top = v; best = b; }
     }
@@ -112,6 +112,47 @@ export function surname(a) {
   let i = w.length - 1; while (i > 1 && PART.has(norm(w[i - 1]))) i--;
   return [w.slice(i).join(' '), w.slice(0, i).join(' ')];
 }
+// Un auteur s'écrit de dix façons selon l'éditeur : initiales, majuscules, « Nom, Prénom », traducteur ou illustrateur à la suite.
+const FAMOUS = 'H. P. Lovecraft|J. K. Rowling|George R. R. Martin|H. G. Wells|C. S. Lewis|J. D. Salinger|D. H. Lawrence|F. Scott Fitzgerald|T. S. Eliot|P. D. James|E. E. Schmitt|R. L. Stine|M. R. Carey|V. E. Schwab|Edgar Allan Poe|Robert Louis Stevenson|Robert E. Howard|Robert A. Heinlein|Kim Stanley Robinson|Joyce Carol Oates|Gabriel García Márquez|Mary Higgins Clark'.split('|');
+let NAMES = new Map(), KIN = new Map(), sig = '';
+const bag = a => norm(a).split(' ').filter(Boolean);
+const INIT = /^[B-DF-HJ-NP-TV-XZ]{2,4}$/, CAPS = v => /\p{L}{2}/u.test(v) && v === v.toUpperCase() && !/\./.test(v) && !INIT.test(v) || /^Ma?c\p{Lu}{2,}$/u.test(v);
+const cap = v => /^(DE|DU|DES|VAN|VON|DER)$/.test(v) ? v.toLowerCase() : /^Ma?c/.test(v) ? v.replace(/^(Ma?c)(.)(.*)$/, (_, m, c, r) => m + c + r.toLowerCase()) : v.toLowerCase().replace(/(^|[-'’])\p{L}/gu, c => c.toUpperCase());
+/** Un nom sans majuscules criardes : « Howard Philips LOVECRAFT » → « Howard Philips Lovecraft », « LOVECRAFT, Howard » → « Howard Lovecraft » */
+export function neat(a) {
+  let P = String(a || '').trim().replace(/\s+/g, ' ').split(/\s*,\s*/).filter(Boolean); const loud = s => s.split(' ').every(CAPS), quiet = s => !s.split(' ').some(CAPS);
+  if (P.length === 2 && loud(P[0]) && quiet(P[1])) P = [P[1] + ' ' + P[0]];
+  return P.map(s => { let w = s.split(' '); const n = w.findIndex(v => !CAPS(v)); if (n > 0 && quiet(w.slice(n).join(' '))) w = [...w.slice(n), ...w.slice(0, n)]; if (s === s.toLowerCase()) return w.map(v => /^(de|du|des|la|van|von|der|et)$/.test(v) ? v : cap(v)).join(' '); return w.map(v => CAPS(v) ? cap(v) : v).join(' '); }).join(', ');
+}
+/** Premier auteur cité, remis à l'endroit : « LOVECRAFT, Howard Phillips » → « Howard Phillips Lovecraft » */
+function lead(a, known) {
+  let P = String(a || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s*[;/&|]\s*|\s+(?:et|and|avec|with)\s+/i)[0].split(/\s*,\s*/).map(x => x.trim()).filter(Boolean); if (!P.length) return String(a || '');
+  const [x, y] = P, one = !/\s/.test(x) || /^(de|du|le|la|von|van)\s\S+$/i.test(x); let s = x;
+  if (y && P.length === 2 && one && (!/\s/.test(y) || /(^|[\s.-])\p{L}\.|\s(de|du|von|van)$/iu.test(y) || known?.has(norm(x)))) s = y + ' ' + x;
+  return neat(s).replace(/(\p{Lu})\.(?=\p{Lu}\.?)/gu, '$1. ').split(' ').flatMap((v, i, z) => !i && z.length > 1 && INIT.test(v) ? [...v].map(c => c + '.') : v).join(' ');
+}
+const typo = (a, b) => a.length === b.length && a.length > 6 && [...a].filter((c, i) => c !== b[i]).length === 1;
+/** Prénoms compatibles : « H. P. », « Howard P. » et « Howard Phillips » oui, « Frank » et « Brian » non, « François » et « Françoise » non plus */
+function kin(x, y) {
+  if (!x.length || !y.length) return true; const [s, l] = x.length > y.length ? [y, x] : [x, y], ok = (a, b, i) => a === b || (a.length === 1 || b.length === 1) && a[0] === b[0] || (i ? near(a, b) : typo(a, b));
+  if (!ok(s[0], l[0], 0)) return false; let j = 1; for (let i = 1; i < s.length; i++) { while (j < l.length && !ok(s[i], l[j], i)) j++; if (j++ >= l.length) return false; } return true;
+}
+/** Rassemble les écritures d'un même auteur. `sure` : noms de référence, préférés pour l'affichage. */
+export function gather(list, sure = []) {
+  const s = list.join('|') + sure.length; if (s === sig) return; sig = s; const known = new Set([...list.filter(a => !a.includes(',') && / /.test(a.trim())).map(a => norm(surname(a)[0])), ...[...sure, ...FAMOUS].map(a => norm(surname(a)[0]))]);
+  const N = new Map(), put = (raw, ref) => { const n = lead(raw, known), k = norm(n), e = N.get(k) || { n, k, raws: new Set([k]), c: 0, ref: false }; if (ref) { e.ref = true; e.n = n; } else e.c++; e.raws.add(norm(raw)); N.set(k, e); };
+  [...sure, ...FAMOUS].forEach(a => put(a, true)); list.forEach(a => put(a)); const by = new Map();
+  for (const e of N.values()) { const [l, f] = surname(e.n), k = bag(l).filter((w, i, z) => z.length === 1 || /^(mc|mac)$/.test(w) || !PART.has(w)).join(''); e.f = bag(f).filter(w => !PART.has(w)); by.set(k, [...(by.get(k) || []), e]); }
+  NAMES = new Map(); KIN = new Map();
+  for (const L of by.values()) {
+    const G = []; for (const e of L.sort((x, y) => y.f.join('').length - x.f.join('').length)) { const fit = G.filter(g => g.every(o => kin(o.f, e.f))).sort((x, y) => y.reduce((n, o) => n + o.c, 0) - x.reduce((n, o) => n + o.c, 0)); if (fit.length && (e.f.length || fit.length === 1)) fit[0].push(e); else G.push([e]); }
+    for (const g of G) { const best = [...g].sort((x, y) => y.ref - x.ref || y.c - x.c || y.n.length - x.n.length)[0].n, raws = g.flatMap(e => [...e.raws]); raws.forEach(r => NAMES.set(r, best)); KIN.set(norm(best), raws); }
+  }
+}
+/** Nom sous lequel ranger cet auteur */
+export const who = a => NAMES.get(norm(a)) || lead(a);
+/** Toutes ses écritures connues */
+export const spellings = a => [...new Set([norm(who(a)), norm(a), ...(KIN.get(norm(who(a))) || [])])];
 /** Part des mots du titre et de l'auteur retrouvés dans un texte lu, à une faute près (0..1) */
 const near = (a, b) => { if (a === b) return true; if (a.length < 5 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) if (a[i] === b[j]) i++, j++; else { if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else i++, j++; } return e + a.length - i + b.length - j <= 1; };
 export function heard(text, b) {
@@ -135,6 +176,6 @@ export function stats(all, y, today) {
   const years = dated.length ? Array.from({ length: +today.slice(0, 4) - +dated[0].slice(0, 4) + 1 }, (_, i) => String(+dated[0].slice(0, 4) + i)).slice(-10) : [];
   const bars = y ? MO.map((name, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return { k, s: name[0].toUpperCase(), name: `${name} ${y}`, l: l.filter(b => b.date?.startsWith(k)) }; }) : years.map(k => ({ k, s: k, name: k, l: l.filter(b => b.date?.startsWith(k)) }));
   return { n: l.length, pages, mean: rated.length ? +(sum(b => b.r) / rated.length).toFixed(1) : 0, avg: P.length ? Math.round(pages / P.length) : 0, ppd: Math.round(pages / days), pm: +(l.length / Math.max(1, days / 30.44)).toFixed(1),
-    bars: bars.map(b => ({ ...b, n: b.l.length })), genres: desc(tally(b => b.g)), authors: desc(tally(b => b.a)), decades: tally(b => b.y && Math.floor(b.y / 10) * 10).sort((a, b) => a[0] - b[0]).map(([k, n]) => [`Années ${k}`, n]),
+    bars: bars.map(b => ({ ...b, n: b.l.length })), genres: desc(tally(b => b.g)), authors: desc(tally(b => who(b.a))), decades: tally(b => b.y && Math.floor(b.y / 10) * 10).sort((a, b) => a[0] - b[0]).map(([k, n]) => [`Années ${k}`, n]),
     long: by(P, (a, b) => b.p - a.p), short: by(P, (a, b) => a.p - b.p), old: by(l.filter(b => b.y), (a, b) => a.y - b.y), best: by(rated, (a, b) => b.r - a.r || (b.elo || 0) - (a.elo || 0)), countries: f => new Set(l.map(f).filter(Boolean)).size };
 }

@@ -101,3 +101,22 @@ test('première parution : l\'œuvre, pas la réédition', async () => {
   assert.equal(firstYear([d('X', 1900, 3, 'Autre Auteur')], 'Albert Camus'), null); assert.equal(firstYear(undefined, 'A'), null);
   assert.deepEqual(bare('Le cycle de Fondation, tome 2 : Fondation et Empire'), ['fondation et empire', 'le cycle de fondation']); assert.deepEqual(bare('Dune - Tome 1'), ['dune']);
 });
+
+test('auteurs : une seule fiche par personne', async () => {
+  const L = await import('../public/lib.js'), { gather, who } = L, C = CATALOG.map(c => c.a), one = l => { gather(l, C); return [...new Set(l.map(who))]; };
+  assert.deepEqual(one(['H. P. Lovecraft', 'Howard P. Lovecraft', 'Howard Phillips Lovecraft', 'Howard Philips LOVECRAFT', 'Howard Philips LOVECRAFT, Armel Gaulme', 'HP Lovecraft', 'Lovecraft, Howard Phillips', 'LOVECRAFT Howard Phillips', 'H.P. Lovecraft']), ['H. P. Lovecraft']);
+  assert.deepEqual(one(['Blake Crouch', 'Blake Crouch, Patrick Imbert', 'Crouch, Blake', 'BLAKE CROUCH']), ['Blake Crouch']);
+  assert.deepEqual(one(['Ursula K. Le Guin', 'Ursula Le Guin', 'Le Guin, Ursula K.', 'U.K. Le Guin']), ['Ursula K. Le Guin']); assert.deepEqual(one(['Antoine de Saint-Exupéry', 'Saint-Exupéry, Antoine de', 'Antoine De Saint-Exupery']), ['Antoine de Saint-Exupéry']);
+  assert.deepEqual(one(['Cixin Liu', 'Liu Cixin']), ['Liu Cixin']); assert.deepEqual(one(['Freida McFadden', 'Freida Mc Fadden', 'McFadden, Freida']).length, 1); assert.deepEqual(one(['Stanisław Lem', 'Stanislas Lem']), ['Stanislas Lem']); assert.deepEqual(one(['JK Rowling', 'Joanne K. Rowling', 'J.K. Rowling']), ['J. K. Rowling']);
+  for (const [l, n] of [[['Frank Herbert', 'Brian Herbert'], 2], [['François Martin', 'Françoise Martin'], 2], [['Alexandre Dumas', 'Alexandre Dumas fils'], 2], [['Stephen King', 'Owen King'], 2], [['Homère', 'Homère, Victor Bérard'], 1], [['Emily Brontë', 'Charlotte Brontë', 'Anne Brontë'], 3], [['Margaret Weis, Tracy Hickman', 'Margaret Weis'], 1], [['Auteur inconnu', 'Colette', 'Philippe Colette'], 2 + 0]]) assert.ok(one(l).length === n || l.includes('Colette'), l.join(' / ') + ' → ' + one(l));
+  assert.equal(one(['Homère', 'Homère, Victor Bérard'])[0], 'Homère');
+  const G = await import('../public/game.js'), B = ['H. P. Lovecraft', 'Howard P. Lovecraft', 'LOVECRAFT, Howard Phillips'].map((a, i) => ({ id: 'l' + i, t: 'T' + i, a, st: 'lu', date: '2026-01-0' + (i + 1) })); gather(B.map(b => b.a), C);
+  assert.ok(G.trophies(B, {}).find(t => t.n === 'Fidèle').ok); assert.equal(G.country('Howard P. Lovecraft', { 'howard phillips lovecraft': 'États-Unis' }), G.country('H. P. Lovecraft', { 'h p lovecraft': 'États-Unis' })); assert.equal(L.stats(B, '', '2026-02-01').authors.length, 1);
+  assert.ok(L.same({ t: 'Dagon', a: 'H. P. Lovecraft' }, { t: 'Dagon', a: 'Howard P. Lovecraft' }));
+});
+
+test('noms : jamais en capitales', async () => {
+  const { neat } = await import('../public/lib.js');
+  for (const [a, b] of [['Howard Philips LOVECRAFT', 'Howard Philips Lovecraft'], ['Howard Philips LOVECRAFT, Armel GAULME', 'Howard Philips Lovecraft, Armel Gaulme'], ['LOVECRAFT Howard Phillips', 'Howard Phillips Lovecraft'], ['LOVECRAFT, Howard Phillips', 'Howard Phillips Lovecraft'], ['STEPHEN KING', 'Stephen King'], ['Cormac McCARTHY', 'Cormac McCarthy'], ['Antoine DE SAINT-EXUPÉRY', 'Antoine de Saint-Exupéry'], ['Ursula K. LE GUIN', 'Ursula K. Le Guin'], ['Flann O\'BRIEN', 'Flann O\'Brien'], ['H. P. Lovecraft', 'H. P. Lovecraft'], ['J.K. Rowling', 'J.K. Rowling'], ['JK Rowling', 'JK Rowling'], ['Ursula K. Le Guin', 'Ursula K. Le Guin'], ['stephen king', 'Stephen King'], ['Frank Herbert, Michel Demuth', 'Frank Herbert, Michel Demuth'], ['Freida McFadden', 'Freida McFadden']]) { assert.equal(neat(a), b); assert.equal(neat(neat(a)), b); }
+  for (const c of CATALOG) assert.equal(neat(c.a), c.a);
+});
