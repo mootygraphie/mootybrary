@@ -1,9 +1,9 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, duel, diet, readEpub, clippings, surname, heard, asks, stats } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
-import { demoStore, fireStore, online, editions, byIsbn, apple, plots } from './store.js';
+import { demoStore, fireStore, online, editions, byIsbn, apple, plots, born } from './store.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
 const LIVE = /\.(web\.app|firebaseapp\.com)$|^localhost$/.test(location.hostname);
@@ -185,7 +185,7 @@ const show = (h, cls = '') => { const y = sheet.className === cls ? sheet.scroll
 
 function book(id) {
   const b = get(id); if (!b) return; ui.id = id; const cap = b.capsule, open = cap && cap.open <= today(), r = G.relic(b);
-  show(`<div class="bh" style="${tint(b)}"><div class="cover3 nat">${cv(b, 'hd')}</div><button class="chg" data-act="cover" aria-label="Changer la couverture">${I.cam}</button></div><div class="bd stack"><div class="bt"><h1>${esc(b.t)}</h1><p><button class="lk" data-act="author" data-v="${esc(b.a)}">${esc(b.a)}</button></p><p class="mut">${[b.y, b.p && b.p + ' pages', b.g?.slice(0, 3).join(', ')].filter(Boolean).map(esc).join(' · ')}</p></div>
+  show(`<div class="bh" style="${tint(b)}"><div class="cover3 nat">${cv(b, 'hd')}</div><button class="chg" data-act="cover" aria-label="Changer la couverture">${I.cam}</button></div><div class="bd stack"><div class="bt"><h1>${esc(b.t)}</h1><p><button class="lk" data-act="author" data-v="${esc(b.a)}">${esc(b.a)}</button></p><p class="mut">${[b.y && (b.fy > 0 ? 'Paru en ' + b.y : b.y), b.p && b.p + ' pages', b.g?.slice(0, 3).join(', ')].filter(Boolean).map(esc).join(' · ')}</p></div>
   ${b.st === 'lu' ? `<div class="rate" role="group" aria-label="Ma note">${[1, 2, 3, 4, 5].map(n => `<button data-act="rate" data-v="${n}" aria-label="${n} sur 5" class="${b.r >= n ? 'on' : b.r === n - .5 ? 'hf' : ''}">★</button>`).join('')}</div><p class="mut ctr">${b.r ? dec(b.r) + ' sur 5. Retouche l\'étoile pour une demi-note.' : 'Touche une étoile pour noter.'}</p>` : ''}
   <div class="seg4">${Object.entries(ST).map(([k, l]) => `<button data-act="st" data-v="${k}" aria-pressed="${b.st === k}">${l}</button>`).join('')}</div>
   ${b.st === 'cours' ? `<div class="card stack"><div class="prog"><b id="pcv">${pct(b)}</b>%</div><input type="range" id="f-pcr" min="0" max="100" value="${pct(b)}" aria-label="Progression en pourcentage, comme sur le Kindle"><div class="row"><label style="flex:1">% du Kindle<input type="number" inputmode="numeric" id="f-pc" data-f="pc" min="0" max="100" value="${pct(b)}"></label><label style="flex:1">ou page<input type="number" inputmode="numeric" id="f-page" data-f="page" min="0" value="${b.page || 0}"></label></div><button class="btn" data-act="st" data-v="lu">J'ai fini !</button></div>` : ''}
@@ -246,6 +246,20 @@ async function forge() {
       if (b.mo !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
     }
   } finally { forging = false; }
+}
+/** Remplace l'année de réédition par celle de la première parution (b.fy : 1 trouvée, -n essais ratés, b.ed l'ancienne). */
+let dating = false;
+async function dates() {
+  if (dating || !ready) return; dating = true; const tried = dates.tried ||= new Set(); let down = 0;
+  try {
+    for (let b; (b = books.filter(b => !(b.fy > 0) && (b.fy || 0) > -4 && !tried.has(b.id)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
+      const id = b.id, r = G.crafted(b), c = CATALOG.find(c => c.id === b.id || r && norm(c.t) === norm(r.t)); let y = c?.y || sureYear(b), far = false;
+      if (!y) { if (!LIVE) { tried.add(id); continue; } far = true; try { y = await born(b); down = 0; } catch { if (++down > 5) return; await new Promise(r => setTimeout(r, (dates.gap || 2500) * down)); continue; } }
+      tried.add(id); b = get(id); if (!b || !ready) continue; const old = b.y;
+      if (y) { if (b.y && b.y < y) y = b.y; if (b.y && b.y !== y) b.ed = b.y; b.y = y; b.fy = 1; } else b.fy = (b.fy || 0) - 1;
+      save(b); if (b.y !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (far) await new Promise(r => setTimeout(r, dates.gap || 2500));
+    }
+  } finally { dating = false; }
 }
 async function startQuiz(b) {
   const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
@@ -308,7 +322,8 @@ function add(m = mode) {
   show(`<div class="bd stack"><h1>Ajouter</h1>${chips('mode', [['search', 'Chercher'], ['photo', 'Couverture'], ['scan', 'Code-barres'], ['epub', 'EPUB'], ['kindle', 'Kindle'], ['manual', 'À la main']], m)}${body}</div>`, 'full add'); if (m === 'search') $('#sq').focus();
 }
 const manual = (o = {}) => `<form id="man" class="stack"><label>Titre<input id="m-t" required maxlength="200" value="${esc(o.t || '')}"></label><label>Auteur<input id="m-a" required maxlength="120" value="${esc(o.a || '')}"></label><div class="row"><label style="flex:1">Pages<input id="m-p" type="number" inputmode="numeric" min="1" max="9999"></label><label style="flex:2">ISBN<input id="m-i" inputmode="numeric" value="${esc(o.isbn || '')}"></label></div><label>Où le ranger<select id="m-s">${Object.entries(ST).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn">Ajouter</button></form>`;
-function hit(b) { const h = books.find(x => same(x, b)); return `<div class="hit"><span>${cv(h || b)}</span><div><strong>${esc(b.t)}</strong><span class="mut">${esc(b.a)}${b.y ? ', ' + b.y : ''}</span>${h ? `<button class="btn dup" data-act="open" data-id="${esc(h.id)}">Tu l'as déjà : ${ST[h.st]}</button>` : `<div class="row">${[['lu', 'Lu'], ['cours', 'En cours'], ['pal', 'PAL'], ['wish', 'Envie']].map(([k, l]) => `<button class="chip" data-act="take" data-id="${esc(b.id)}" data-st="${k}">${l}</button>`).join('')}</div>`}</div></div>`; }
+const tongue = l => { try { return 'en ' + new Intl.DisplayNames('fr', { type: 'language' }).of(l.split('-')[0]); } catch { return l; } };
+function hit(b) { const h = books.find(x => same(x, b)); return `<div class="hit"><span>${cv(h || b)}</span><div><strong>${esc(b.t)}</strong><span class="mut">${esc(b.a)}${b.y ? ', ' + b.y : ''}${b.lg && b.lg !== 'fr' ? ` · ${tongue(b.lg)}` : ''}</span>${h ? `<button class="btn dup" data-act="open" data-id="${esc(h.id)}">Tu l'as déjà : ${ST[h.st]}</button>` : `<div class="row">${[['lu', 'Lu'], ['cours', 'En cours'], ['pal', 'PAL'], ['wish', 'Envie']].map(([k, l]) => `<button class="chip" data-act="take" data-id="${esc(b.id)}" data-st="${k}">${l}</button>`).join('')}</div>`}</div></div>`; }
 const resHtml = () => results.length ? results.map(hit).join('') : sq ? `<p>Aucun résultat${S.live ? '' : ' dans le petit catalogue de la démo. En ligne, la recherche couvrira des millions de livres'}.</p><button class="btn alt" data-act="mode" data-v="manual">L'ajouter à la main</button>` : `<div class="posters d4">${CATALOG.filter(c => c.col && !books.some(b => same(b, c))).slice(0, 12).map(b => `<button class="po" data-act="sugg" data-v="${esc(b.t)}" aria-label="${esc(b.t)}">${cv(b)}</button>`).join('')}</div>`;
 async function search(q) {
   sq = q; stored = false; const n = ++seq, k = norm(q), code = isbn13(q); results = k ? CATALOG.filter(b => k.split(' ').every(w => norm(b.t + ' ' + b.a).includes(w))).slice(0, 12) : [];
@@ -416,7 +431,7 @@ async function dress(b, e) {
   else try { const f = await C.jpeg(ph.out); await S.putEpub('cov-' + b.id, f); b.shot = Date.now(); shots.set(b.id, URL.createObjectURL(f)); } catch { toast('La photo n\'a pas pu être enregistrée.'); save(b); return false; }
   save(b); return true;
 }
-function put(b, st) { const n = { ...b, st, date: today(), added: today() }; delete n.score; delete n.because; delete n.elo; if (st === 'wish') n.prio = 2; if (get(n.id)) n.id += '-' + Date.now().toString(36); save(n); stored = true; return n; }
+function put(b, st) { const n = { ...b, st, date: today(), added: today() }; delete n.score; delete n.because; delete n.lg; delete n.elo; if (st === 'wish') n.prio = 2; if (get(n.id)) n.id += '-' + Date.now().toString(36); save(n); stored = true; return n; }
 async function epub(file, k) {
   if (!file) return; if (!/\.epub$/i.test(file.name)) return toast('Il me faut un fichier .epub.'); if (file.size > 20e6) return toast('Fichier trop lourd : 20 Mo maximum.');
   toast('Lecture de l\'EPUB…'); let b = k === 'one' ? get(ui.id) : null;
@@ -496,6 +511,6 @@ let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) {
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) render();
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 1500 : 300); cheer(); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 1500 : 300); setTimeout(dates, first ? 2500 : 600); cheer(); },
     msg => { ready = false; if (location.hash.startsWith('#w-')) return; if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = `<section class="gate"><img src="icon.svg" alt=""><h1>Mootybrary</h1><p>${msg ? esc(msg) : 'Ma bibliothèque, ma pile à lire, mes reliques.'}</p><button class="btn" data-act="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M22 12.200c0-.7-.1-1.400-.2-2H12v3.900h5.600a4.800 4.800 0 0 1-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34a853" d="M12 22.400c2.800 0 5.200-.9 6.900-2.600l-3.400-2.600a6.300 6.300 0 0 1-9.400-3.300H2.600v2.700A10.400 10.400 0 0 0 12 22.400z"/><path fill="#fbbc05" d="M6.100 13.900a6.200 6.200 0 0 1 0-3.900V7.300H2.600a10.400 10.400 0 0 0 0 9.300z"/><path fill="#ea4335" d="M12 5.700c1.500 0 2.900.5 4 1.600l3-3A10.400 10.400 0 0 0 2.600 7.300L6.100 10A6.200 6.200 0 0 1 12 5.700z"/></svg>Continuer avec Google</button>${msg ? '<button class="btn alt" data-act="logout">Changer de compte</button>' : ''}<small>${S.live ? 'Accès réservé à un seul compte.' : 'Démo : ce bouton simule la connexion et ouvre une bibliothèque d\'exemple.'}</small><div class="gs" aria-hidden="true">${[92, 118, 80, 128, 104, 70, 122, 96, 112].map((h, i) => `<i style="height:${h}px;background:${['#7c55d3', '#e3d7fa', 'var(--p)', '#bda4f3', '#fff', '#54349f', '#7c55d3', 'var(--p)', '#bda4f3'][i]}"></i>`).join('')}</div></section>`; });
 })();

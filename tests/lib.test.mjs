@@ -94,3 +94,10 @@ test('pays : tous, une fois, par ordre alphabétique', async () => {
   const { COUNTRIES: C, country } = await import('../public/game.js'); assert.equal(C.length, 197); assert.equal(new Set(C).size, 197); assert.deepEqual(C, [...C].sort((a, b) => a.localeCompare(b, 'fr')));
   for (const b of CATALOG) { const c = country(b.a); assert.ok(!c || C.includes(c), c); } assert.ok(C.indexOf('Égypte') < C.indexOf('Espagne') && C.indexOf('Égypte') > C.indexOf('Dominique'));
 });
+
+test('première parution : l\'œuvre, pas la réédition', async () => {
+  const { firstYear, bare } = await import('../public/lib.js'), d = (title, y, n, a = 'Albert Camus', eds = []) => ({ title, first_publish_year: y, edition_count: n, author_name: [a], editions: { docs: eds.map(title => ({ title })) } });
+  assert.equal(firstYear([d('Pride and Prejudice', 1813, 4051, 'Jane Austen'), d('Orgueil et Préjugés', 2017, 1, 'Jane Austen')], 'Jane Austen'), 1813); const { sureYear } = await import('../public/lib.js'); assert.equal(sureYear({ t: 'L\'Écume des jours - Poche', a: 'Boris Vian' }), 1947); assert.equal(sureYear({ t: 'La Peste', a: 'Un Autre' }), null); assert.equal(sureYear({ t: 'L\'Arrache-cœur', a: 'Boris Vian' }), 1953);
+  assert.equal(firstYear([d('X', 1900, 3, 'Autre Auteur')], 'Albert Camus'), null); assert.equal(firstYear(undefined, 'A'), null);
+  assert.deepEqual(bare('Le cycle de Fondation, tome 2 : Fondation et Empire'), ['fondation et empire', 'le cycle de fondation']); assert.deepEqual(bare('Dune - Tome 1'), ['dune']);
+});
