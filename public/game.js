@@ -2,6 +2,8 @@
 import { norm, hash } from './lib.js';
 import { CATALOG } from './data.js';
 import { fromPlot } from './plot.js';
+import { MOTIFS, SPECS, pick } from './relics.js';
+const last = s => norm(s.split(/\s*:\s*/).at(-1)), WHO = new Map(), ALIAS = [['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner'], ['Dix petits nègres', 'Ils étaient dix'], ['Le Seigneur des anneaux : La Fraternité de l\'anneau', 'La Communauté de l\'anneau'], ['La Fraternité de l\'anneau', 'La Communauté de l\'anneau']];
 // titre | nom de la relique | teinte | dessin 64×64 (a clair, b moyen, c sombre, l trait)
 const R = `Dune|Ver des sables|32|<path class="b" d="M4 50q14-10 28-4t28-2v14H4z"/><path class="a" d="M18 48C14 26 26 10 40 12s18 16 10 34l-10 3c6-12 6-22-2-23s-10 10-8 21z"/><path class="c" d="M36 12c10-4 22 4 20 16-6 4-18 0-20-16z"/><path class="l" d="m40 15 4 5 1-6M48 17l1 6 4-4M22 32l9 2M20 40l10 1M44 40l8 2"/>
 Le Messie de Dune|Œil tleilaxu|205|<path class="a" d="M4 32q28-34 56 0-28 34-56 0z"/><circle class="b" cx="32" cy="32" r="14"/><circle class="c" cx="32" cy="32" r="7"/><path class="l" d="M32 18v-8M32 54v-8M18 32h-8M54 32h-8"/>
@@ -36,10 +38,15 @@ Un psaume pour les recyclés sauvages|Théière de moine|140|<path class="b" d="
 Kafka sur le rivage|Chat perdu|275|<path class="c" d="M16 60c-4-20 4-28 4-34L18 8l10 8h10l10-8-2 18c4 8 6 18 2 34z"/><path class="a" d="m25 24 5 2-4 4zM41 24l-5 2 4 4z"/><path class="l" d="M50 56q12-4 8-18"/>
 Le Nom de la rose|Grimoire interdit|0|<path class="b" d="M10 8h40a4 4 0 0 1 4 4v48H14a4 4 0 0 1-4-4z"/><path class="a" d="M10 8h8v44h-4a4 4 0 0 0-4 4z"/><path class="c" d="M36 18c9 0 11 8 7 13s-11 5-14 0 0-13 7-13z"/><path class="l" d="M36 34v14M14 52h40"/>
 Le Hobbit|L'Unique|44|<path class="b" fill-rule="evenodd" d="M32 8a28 24 0 1 0 0 48 28 24 0 0 0 0-48zm0 11a19 13 0 1 1 0 26 19 13 0 0 1 0-26z"/><path class="a" d="M32 8A28 24 0 0 0 4 32h9a19 13 0 0 1 19-13z"/><path class="l" d="m16 48 4-4M26 52l2-4M38 52l-2-4M48 48l-4-4"/>`;
-const GEN = { sf: ['Module orbital', 200, '<circle class="b" cx="32" cy="32" r="16"/><path class="a" d="M32 16a16 16 0 0 0 0 32 24 24 0 0 1 0-32z"/><path class="l w" d="M6 40q26 14 52-16"/>'], fantasy: ['Potion', 280, '<path class="b" d="M26 8h12v16l14 24q2 10-8 10H20q-10 0-8-10l14-24z"/><path class="a" d="M16 44h32l4 6q0 8-8 8H20q-8 0-8-8z"/><path class="c" d="M24 4h16v6H24z"/>'], policier: ['Loupe', 40, '<circle class="b" cx="26" cy="26" r="20"/><circle class="a" cx="26" cy="26" r="14"/><path class="l w" d="m42 42 16 16"/>'], horreur: ['Bougie noire', 355, '<path class="c" d="M22 26h20v30H22z"/><path class="b" d="M14 54h36v6H14z"/><path class="a" d="M32 4q10 12 0 20-10-8 0-20z"/>'], dystopie: ['Rouage', 15, '<path class="b" d="M28 4h8l2 8 8 4 8-4 4 8-6 6v8l6 6-4 8-8-4-8 4-2 8h-8l-2-8-8-4-8 4-4-8 6-6v-8l-6-6 4-8 8 4 8-4z"/><circle class="c" cx="32" cy="30" r="9"/>'], x: ['Plume', 190, '<path class="b" d="M56 6C30 8 14 24 14 46l6 4C42 48 54 32 56 6z"/><path class="a" d="M56 6C30 8 14 24 14 46z"/><path class="l" d="M8 60 40 24"/>'] };
 export const RELICS = R.split('\n').map(l => { const [t, n, h, s] = l.split('|'); return { t, n, h: +h, s }; });
-const byT = new Map(RELICS.map(r => [norm(r.t), r]));
-export const relic = b => byT.get(norm(b.t)) || (() => { const k = ['horreur', 'policier', 'fantasy', 'dystopie', 'sf'].find(k => b.g?.includes(k)) || 'x'; return { t: b.t, n: GEN[k][0], h: (GEN[k][1] + hash(b.id) % 60) % 360, s: GEN[k][2] }; })();
+const byT = new Map([...RELICS, ...SPECS].flatMap(r => [[norm(r.t), r], [last(r.t), r]]));
+for (const [x, y] of ALIAS) if (byT.has(norm(y))) byT.set(norm(x), byT.get(norm(y)));
+/** Relique propre à ce livre, si on en a dessiné une */
+export const crafted = b => match(b, byT);
+export const relic = b => crafted(b) || (m => ({ t: b.t, n: m.n, h: 262, s: m.s }))(MOTIFS.get(b.mo) || MOTIFS.get(pick(b).k));
+/** Combien de fois chaque objet est déjà donné à un autre livre */
+export const taken = (books, me) => books.reduce((m, b) => { const k = b !== me && (crafted(b)?.k || (!crafted(b) && b.mo)); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map());
+export const choose = (b, texts, books) => pick(b, texts, taken(books, b));
 export const METAL = ['', 'Bronze', 'Argent', 'Or'];
 export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg></span>`;
 
@@ -114,18 +121,19 @@ Je suis une légende@Matheson|Contre quoi se défend Robert Neville chaque nuit 
 Des souris et des hommes@Steinbeck|De quoi rêvent George et Lennie ?>D'une petite ferme à eux/De devenir riches en ville/De partir en mer/De s'engager dans l'armée|De quels animaux Lennie veut-il s'occuper ?>De lapins/De chevaux/De poules/De chiens|Pourquoi ont-ils fui leur dernier emploi ?>Lennie a effrayé une femme/George a volé/Ils ont mis le feu/On ne les payait pas|Que fait Lennie sans le vouloir ?>Il tue la femme de Curley/Il brûle la grange/Il blesse George/Il libère les chevaux|Que fait George à la fin ?>Il tue Lennie pour lui épargner pire/Il s'enfuit avec lui/Il le dénonce/Il achète la ferme
 La Ferme des animaux@Orwell|Qui les animaux chassent-ils au début ?>Le fermier Jones/Les cochons/Les chiens/Le vétérinaire|Quel cochon Napoléon fait-il chasser ?>Boule de Neige/Sage l'Ancien/Brille-Babil/Malabar|Qu'arrive-t-il au cheval Malabar, épuisé ?>On le vend à l'équarrisseur/On le met au repos/Il s'enfuit/Il devient chef|Que construisent les animaux à grand-peine ?>Un moulin/Un pont/Une école/Un mur|À quoi ressemblent les cochons à la fin ?>À des hommes/À des loups/À des chevaux/À des rois maudits
 La Planète des singes@Boulle|Que sont les humains sur la planète Soror ?>Des bêtes chassées/Des dieux/Des marchands/Des fantômes|Quelle chimpanzé aide Ulysse Mérou ?>Zira/Nova/Phyllis/Hélène|Comment Ulysse prouve-t-il son intelligence ?>Il parle devant une assemblée de singes/Il construit une fusée/Il gagne un duel/Il dessine une carte|Que découvre-t-il en revenant sur Terre ?>Des singes l'y attendent/Elle est vide/Rien n'a changé/Elle est sous l'eau|Où un couple de voyageurs trouve-t-il ce récit ?>Dans une bouteille dans l'espace/Dans une grotte/Dans une bibliothèque/Au fond de la mer`;
-const QUIZ = new Map(), WHO = new Map(), last = s => norm(s.split(/\s*:\s*/).at(-1));
+const QUIZ = new Map();
 for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, e); WHO.set(k, n.split(',').map(norm)); } }
-for (const [x, y] of [['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner'], ['Dix petits nègres', 'Ils étaient dix'], ['Le Seigneur des anneaux : La Fraternité de l\'anneau', 'La Communauté de l\'anneau'], ['La Fraternité de l\'anneau', 'La Communauté de l\'anneau']]) { QUIZ.set(norm(x), QUIZ.get(norm(y))); WHO.set(norm(x), WHO.get(norm(y))); }
+for (const [x, y] of ALIAS) { QUIZ.set(norm(x), QUIZ.get(norm(y))); WHO.set(norm(x), WHO.get(norm(y))); }
 const DULL = /^((tome|livre|volume|vol|t) ?(1|i|un)|integrale|roman|poche|edition.*|nouvelle.*|texte integral)$/, parts = t => t.split(/\s*[:(),–—]\s*|\s+-\s+/).map(norm).filter(Boolean);
 const core = (t, a) => parts(t).filter(p => !DULL.test(p) && !/^(tome|livre|volume|vol|t) ?\d+$/.test(p) && p !== norm(a)).at(-1);
 /** Même histoire, malgré les titres d'éditeurs ; deux tomes d'un cycle restent différents */
 export const sameStory = (b, t, a) => norm(a).includes(norm(b.a).split(' ').at(-1)) && !!core(b.t, b.a) && core(b.t, b.a) === core(t, a) && !/analyse|resume|fiche de lecture|extrait|coffret/.test(norm(t));
 /** Questions écrites pour ce livre. Un titre d'éditeur (« Cycle : Titre », « Titre (tome 1) ») est reconnu si l'auteur colle ; un autre tome du cycle, non. */
-export function written(b) {
-  if (QUIZ.has(norm(b.t))) return QUIZ.get(norm(b.t));
-  const P = parts(b.t), mine = p => QUIZ.has(p) && WHO.get(p).some(w => w && norm(b.a).includes(w));
-  const i = P.findLastIndex(p => !DULL.test(p)); return i >= 0 && mine(P[i]) ? QUIZ.get(P[i]) : null;
+export const written = b => match(b, QUIZ);
+function match(b, M) {
+  if (M.has(norm(b.t))) return M.get(norm(b.t));
+  const P = parts(b.t), mine = p => M.has(p) && WHO.get(p)?.some(w => w && norm(b.a).includes(w));
+  const i = P.findLastIndex(p => !DULL.test(p)); return i >= 0 && mine(P[i]) ? M.get(P[i]) : null;
 }
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ready = q => ({ ...q, a: mix(q.a) });

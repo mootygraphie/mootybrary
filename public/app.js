@@ -113,8 +113,8 @@ const V = {
     <div class="card stack"><h2>Régime PAL</h2><div class="gauge"><i style="width:${Math.min(100, (d.months ?? 0) / 18 * 100)}%"></i></div><p><b class="n">${d.months ?? '?'} mois</b> pour tout lire à ton rythme (${pl(d.read, 'livre')} en un an).</p><p>${d.months == null ? 'Termine un livre pour lancer le calcul.' : d.months > 9 ? 'Stop aux achats : finis-en deux avant le prochain.' : `Tu peux encore en acheter ${Math.max(1, Math.floor((9 - d.months) * d.read / 12))} sans dépasser neuf mois d'attente.`}</p></div></section>`;
   },
   jouer() {
-    const L = G.level(books, meta), lu = lus(), todo = lu.filter(b => !b.medal), done = (meta.days || []).at(-1) === today(), read = new Map(lu.map(b => [norm(b.t), b])), D = G.defis(books, meta), T = G.trophies(books, meta);
-    const extra = lu.filter(b => !G.RELICS.some(r => norm(r.t) === norm(b.t))), all = [...G.RELICS.map(r => [r, read.get(norm(r.t))]), ...extra.map(b => [G.relic(b), b])].sort((a, b) => (b[1]?.medal || (b[1] ? .5 : 0)) - (a[1]?.medal || (a[1] ? .5 : 0)));
+    const L = G.level(books, meta), lu = lus(), todo = lu.filter(b => !b.medal), done = (meta.days || []).at(-1) === today(), read = new Map(lu.filter(G.crafted).map(b => [G.crafted(b), b])), D = G.defis(books, meta), T = G.trophies(books, meta);
+    const extra = lu.filter(b => !G.RELICS.includes(G.crafted(b))), all = [...G.RELICS.map(r => [r, read.get(r)]), ...extra.map(b => [G.relic(b), b])].sort((a, b) => (b[1]?.medal || (b[1] ? .5 : 0)) - (a[1]?.medal || (a[1] ? .5 : 0)));
     return `<header class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h1>${esc(L.name)}</h1><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></header>
     <section class="pad stack o1"><button class="act long daily" data-act="daily" style="${tone(3)}"><strong>${done ? 'Quiz du jour joué' : 'Quiz du jour'}</strong><span>${lu.length ? done ? 'Rejoue pour t\'entraîner, la série est sauvée.' : 'Cinq questions sur les livres que tu as lus.' : 'Termine un livre pour débloquer les questions.'}</span><b class="flame">${meta.streak || 0}<small>${(meta.streak || 0) > 1 ? 'jours' : 'jour'}</small></b></button></section>
     ${todo.length ? `<section class="pad o2 full"><h2>Reliques à gagner</h2><p class="mut">Trois bonnes réponses sur cinq la débloquent. En dessous, le quiz se ferme une semaine.</p><div class="reel win">${todo.map(b => `<button data-act="quiz" data-id="${esc(b.id)}" class="${G.locked(b) ? 'shut' : ''}">${cv(b)}<span class="lock">${G.locked(b) ? M.lock : G.medal(G.relic(b), 0)}</span><span>${G.locked(b) ? `Dans ${G.locked(b)} j` : b.qz ? 'Reprendre' : 'Jouer'}</span></button>`).join('')}</div></section>` : ''}
@@ -226,6 +226,18 @@ function sw(v) {
 /* ---------- jeux ---------- */
 let qz;
 const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien)|à peu près combien de pages/, plotOf = async b => LIVE ? (await plots(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
+/** Donne à chaque livre un objet tiré de son histoire. Le résumé se cherche doucement, en arrière-plan. */
+let forging = false;
+async function forge() {
+  if (forging || !ready) return; forging = true; const tried = forge.tried ||= new Set();
+  try {
+    for (let b; (b = books.filter(b => b.st !== 'wish' && !G.crafted(b) && !tried.has(b.id) && (!b.mo || b.mg > 0 && b.mg < 4)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
+      const id = b.id; tried.add(id); const T = await plotOf(b).catch(() => []); b = get(id); if (!b || !ready) continue;
+      const k = G.choose(b, T, books), old = b.mo; if (k.sure || !b.mo) b.mo = k.k; if (T.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; save(b);
+      if (b.mo !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
+    }
+  } finally { forging = false; }
+}
 async function startQuiz(b) {
   const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
   if (b?.qz?.qs.some(q => OLD.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
@@ -473,6 +485,6 @@ let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) {
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) render();
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 1500 : 300); },
     msg => { ready = false; if (location.hash.startsWith('#w-')) return; if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = `<section class="gate"><img src="icon.svg" alt=""><h1>Mootybrary</h1><p>${msg ? esc(msg) : 'Ma bibliothèque, ma pile à lire, mes reliques.'}</p><button class="btn" data-act="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M22 12.200c0-.7-.1-1.400-.2-2H12v3.900h5.600a4.800 4.800 0 0 1-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34a853" d="M12 22.400c2.800 0 5.200-.9 6.900-2.600l-3.400-2.600a6.300 6.300 0 0 1-9.400-3.300H2.600v2.700A10.400 10.400 0 0 0 12 22.400z"/><path fill="#fbbc05" d="M6.100 13.900a6.200 6.200 0 0 1 0-3.900V7.300H2.600a10.400 10.400 0 0 0 0 9.300z"/><path fill="#ea4335" d="M12 5.700c1.500 0 2.900.5 4 1.600l3-3A10.400 10.400 0 0 0 2.600 7.300L6.100 10A6.200 6.200 0 0 1 12 5.700z"/></svg>Continuer avec Google</button>${msg ? '<button class="btn alt" data-act="logout">Changer de compte</button>' : ''}<small>${S.live ? 'Accès réservé à un seul compte.' : 'Démo : ce bouton simule la connexion et ouvre une bibliothèque d\'exemple.'}</small><div class="gs" aria-hidden="true">${[92, 118, 80, 128, 104, 70, 122, 96, 112].map((h, i) => `<i style="height:${h}px;background:${['#7c55d3', '#e3d7fa', 'var(--p)', '#bda4f3', '#fff', '#54349f', '#7c55d3', 'var(--p)', '#bda4f3'][i]}"></i>`).join('')}</div></section>`; });
 })();

@@ -66,3 +66,14 @@ test('quiz : uniquement sur l\'histoire', async () => {
   const q = fromPlot(b, [plot]); assert.ok(q.length >= 4); assert.ok(!q.some(x => /prix|traduit/.test(x.q + x.a)));
   assert.equal(G.bookQuiz(b, []), null); assert.deepEqual(fromPlot(b, []), []); assert.equal(G.locked({ ...b, lock: Date.now() + 9e8 }), 0);
 });
+
+test('reliques : un objet lié à l\'histoire, plus de plumes', async () => {
+  const G = await import('../public/game.js'), { CATALOG } = await import('../public/data.js'), { MOTIFS } = await import('../public/relics.js');
+  for (const b of CATALOG) assert.ok(G.crafted(b), b.t); assert.equal(new Set(CATALOG.map(b => G.relic(b).n)).size, CATALOG.length);
+  for (const [k, m] of MOTIFS) { assert.ok(m.n && m.s.startsWith('<'), k); assert.ok(m.w.every(([w]) => w && !/ /.test(w)), k); }
+  const c = (t, d = [], l = [], g) => G.choose({ t, a: 'X Y', id: t, g }, d, l).k;
+  assert.equal(c('Le Trône de fer'), 'couronne'); assert.equal(c('Changer l\'eau des fleurs'), 'fleur'); assert.equal(c('Verity', ['<p>The coffee and the house.</p><p>Elle découvre un manuscrit caché.</p>']), 'grimoire');
+  assert.equal(c('Silence', ['Un avion disparaît. Son pilote aussi.']), 'avion'); assert.equal(c('Zzz', ['Prix des lecteurs, traduit en 12 langues, couronne des libraires.']), c('Zzz'));
+  const L = []; for (let i = 0; i < 30; i++) { const b = { t: 'Titre ' + i, a: 'X Y', id: 'z' + i }; b.mo = G.choose(b, [], L).k; assert.notEqual(b.mo, 'plume'); L.push(b); } const n = [...G.taken(L).values()]; assert.ok(Math.max(...n) <= 2 && n.length >= 15);
+  assert.ok(G.relic({ t: 'Inconnu', a: '', id: 'q' }).s); assert.equal(G.relic({ t: 'Dune - Tome 1', a: 'Frank Herbert', id: 'd' }).n, 'Ver des sables');
+});
