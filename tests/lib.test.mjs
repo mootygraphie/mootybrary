@@ -77,3 +77,8 @@ test('reliques : un objet lié à l\'histoire, plus de plumes', async () => {
   const L = []; for (let i = 0; i < 30; i++) { const b = { t: 'Titre ' + i, a: 'X Y', id: 'z' + i }; b.mo = G.choose(b, [], L).k; assert.notEqual(b.mo, 'plume'); L.push(b); } const n = [...G.taken(L).values()]; assert.ok(Math.max(...n) <= 2 && n.length >= 15);
   assert.ok(G.relic({ t: 'Inconnu', a: '', id: 'q' }).s); assert.equal(G.relic({ t: 'Dune - Tome 1', a: 'Frank Herbert', id: 'd' }).n, 'Ver des sables');
 });
+
+test('reliques : une semaine avant de viser mieux', async () => {
+  const G = await import('../public/game.js'), now = Date.parse('2026-05-10T12:00:00Z'), b = { t: 'Dune', a: 'Frank Herbert', medal: 1, won: '2026-05-09' };
+  assert.equal(G.locked(b, now), 6); assert.equal(G.locked({ ...b, won: '2026-05-01' }, now), 0); assert.equal(G.locked({ ...b, won: '2026-05-01', lock: now + 7 * 864e5 }, now), 7); assert.equal(G.locked({ ...b, medal: 3, lock: now + 9e8 }, now), 0);
+});

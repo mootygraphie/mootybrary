@@ -23,7 +23,7 @@ Après une modification de `firestore.rules`, relance `bash installer.sh` : GitH
 - Le code-barres est lu sur l'appareil (BarcodeDetector ou ZXing, Apache 2.0, dans `public/vendor/`).
 
 - Photo d'une couverture : elle sert uniquement à retrouver l'édition. L'appareil repère les bords, redresse l'image, lit le texte, puis compare aux couvertures d'Apple Livres, de Google Livres et d'Open Library et retient l'image officielle la plus grande (1400 px de large et plus chez Apple). La photo ne quitte pas l'appareil ; seuls les mots lus servent à la recherche. Apple limite à une vingtaine de recherches par minute.
-- Quiz d'un livre : cinq questions, relique à partir de trois bonnes réponses (3 bronze, 4 argent, 5 or). En dessous, le quiz se ferme une semaine. Un quiz quitté en route reprend où il en était.
+- Quiz d'un livre : cinq questions, relique à partir de trois bonnes réponses (3 bronze, 4 argent, 5 or). Sauf en or, il faut attendre une semaine avant de retenter. Un quiz quitté en route reprend où il en était.
 - Les photos de pages sont lues sur l'appareil (Tesseract, Apache 2.0, dans `public/ocr/`).
 - Les couvertures viennent d'Apple Livres, de Google Livres et d'Open Library. Quand il n'y en a pas, l'appli en dessine une. Le dossier `public/covers/`, utilisé par la seule démo, n'est pas dans le dépôt.
 

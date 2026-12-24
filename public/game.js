@@ -139,9 +139,9 @@ const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.r
 const ready = q => ({ ...q, a: mix(q.a) });
 /** Cinq questions sur l'histoire : écrites, sinon tirées du résumé. Rien si on n'a pas de quoi. */
 export const bookQuiz = (b, plots = []) => { const q = written(b) || fromPlot(b, plots); return q.length < 5 ? null : (written(b) ? q : q.slice(0, 5)).map(x => ready({ ...x, t: b.t })); };
-/** 3 bonnes réponses sur 5 : bronze, 4 : argent, 5 : or. En dessous, le livre se verrouille une semaine. */
+/** 3 bonnes réponses sur 5 : bronze, 4 : argent, 5 : or. Sauf en or, une semaine d'attente avant de retenter, que la relique soit gagnée ou non. */
 export const tier = ok => Math.max(0, ok - 2);
-export const locked = (b, now = Date.now()) => b.lock > now && (b.plot || written(b)) ? Math.ceil((b.lock - now) / 864e5) : 0;
+export const locked = (b, now = Date.now()) => { const end = b.medal === 3 ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
 /** Une question par livre, puis on repasse sur les mêmes s'il y en a moins de cinq */
 export function dailyQuiz(read, plots = new Map()) {
   const l = mix(read).map(b => mix(written(b) || fromPlot(b, plots.get(b.id) || [])).map(q => ({ ...q, t: b.t }))).filter(q => q.length), out = [];
