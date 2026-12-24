@@ -8,7 +8,8 @@ import { demoStore, fireStore, online, editions, byIsbn, apple, plots, born } fr
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
 const LIVE = /\.(web\.app|firebaseapp\.com)$|^localhost$/.test(location.hostname);
 let S, books = [], meta = { no: [] }, ready = false;
-const ui = { view: 'etagere', q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
+const VIEW = 'mootyview', kept = (() => { try { return localStorage.getItem(VIEW); } catch { } })(); // l'affichage choisi reste après un rechargement
+const ui = { view: ['etagere', 'couv', 'auteurs'].includes(kept) ? kept : 'etagere', q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => iso(new Date());
 const fr = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const days = s => Math.max(0, Math.round((Date.now() - new Date(s + 'T12:00')) / 864e5));
@@ -474,7 +475,7 @@ const A = {
   covadd: async d => { const n = put(ph.e?.b || ph.hit, d.st); const ok = await dress(n, ph.e); render(true); book(n.id); if (ok) toast(`Ajouté : ${ST[d.st]}`); },
   covq: async () => { const q = $('#covq').value.trim(); if (!q) return; toast('Recherche…'); try { const [b] = await online(q); if (!b) return toast('Aucun livre trouvé.'); ph.hit = b; ph.l = await rank([...(b.cover ? [{ b, cover: b.cover }] : []), ...(await editions(b.t, b.a)).map(e => ({ b, ...e }))], ph, b.t + ' ' + b.a); results2(); } catch { toast('La recherche en ligne ne répond pas.'); } },
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
-  view: d => { ui.view = d.v; render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
+  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
   oracle: () => { ui.pick = null; oracle(); }, mood: d => { ui.mood = d.v; ui.pick = null; oracle(); }, draw: () => { const b = drawFrom(); oracle(); if (!b) return; const c = $('.cards3'); c.classList.add('mix'); setTimeout(() => $('.cards3') && oracle(b), 900); }, blind,
   tear: (d, el) => { el.classList.add('torn'); const b = get(d.id); $('#bl').innerHTML = `<strong>${esc(b.t)}</strong><br>${esc(b.a)}<br><button class="btn" data-act="start" data-id="${esc(b.id)}" style="margin-top:12px">Je commence</button>`; }, deck: () => deck(true), sw: d => sw(d.v),
   start: d => { const b = get(d.id); b.st = 'cours'; b.added ||= b.date; b.page = 0; delete b.pc; b.date = today(); save(b); sheet.close(); location.hash = 'biblio'; render(); toast('Bonne lecture !'); },
