@@ -1,6 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats, isFr } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats, isFr, epubText } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import { demoStore, fireStore, online, editions, byIsbn, apple, plots, born } from './store.js';
@@ -264,14 +264,16 @@ async function dates() {
 }
 // Un quiz commencé avant le tri des langues peut contenir un passage étranger : on le refait
 const foreign = q => { const s = q.q.match(/^(?:Quel (?:nom|lieu) manque ici|Quel mot manque dans l'histoire) \? (.+)/)?.[1] || (/passage|Que se passe-t-il dans ce livre|lequel est le bon/.test(q.q) ? q.ok : ''); return s && !isFr(s); };
+// Le texte de l'EPUB, lu une fois par session
+const novels = new Map(), novel = async b => { if (!b.epub) return []; if (!novels.has(b.id)) { try { const f = await S.getEpub(b.id); novels.set(b.id, f ? await epubText(await f.arrayBuffer()) : []); } catch { return []; } } return novels.get(b.id); };
 async function startQuiz(b) {
   const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
-  if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
+  if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q) || !b.qz.v && /manque ici|Quel mot manque/.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
   let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
-  if (LIVE && far.length) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
-  const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))); if (LIVE && far.length && !$('.load')) return;
-  if (b && !qs) { qs = G.bookQuiz(b, m.get(b.id)); if (qs) b.plot = 1; } if (!b) qs = G.dailyQuiz(b ? [b] : lu, m);
-  if (!qs?.length) return show(`<div class="end"><div class="reveal shut">${M.lock}</div><h1>Pas encore de quiz</h1><p>${b ? 'Je n\'ai pas trouvé assez de choses sur cette histoire pour poser de vraies questions.' : 'Il me faut un livre lu dont je connaisse l\'histoire.'}</p><button class="btn" data-act="close">D'accord</button></div>`, 'full dark');
+  const slow = LIVE && far.length || b?.epub && !qs; if (slow) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
+  const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))), text = b && !qs ? await novel(b) : []; if (slow && !$('.load')) return;
+  if (b && !qs) { qs = G.bookQuiz(b, m.get(b.id), text); if (qs) b.plot = 1; } if (!b) qs = G.dailyQuiz(b ? [b] : lu, m);
+  if (!qs?.length) return show(`<div class="end"><div class="reveal shut">${M.lock}</div><h1>Pas encore de quiz</h1><p>${b ? 'Je n\'ai pas trouvé assez de choses sur cette histoire pour poser de vraies questions.' + (b.epub ? '' : ' Ajoute son EPUB sur sa fiche : je m\'en servirai.') : 'Il me faut un livre lu dont je connaisse l\'histoire.'}</p><button class="btn" data-act="close">D'accord</button></div>`, 'full dark');
   qz = { b, qs, i: 0, ok: 0 }; quiz();
 }
 function quiz() {
@@ -279,7 +281,7 @@ function quiz() {
   show(`<div class="qz" style="${src ? tint(src) : ''}"><div class="steps" role="img" aria-label="Question ${i + 1} sur ${qs.length}">${qs.map((_, k) => `<i class="${qz.log?.[k] ?? (k === i ? 'cur' : '')}"></i>`).join('')}</div>${src ? `<div class="qc">${/De quel livre/.test(q.q) ? '' : cv(src)}</div>` : ''}<h1>${esc(q.q)}</h1><div class="ans">${q.a.map(a => `<button data-act="ans" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>`, 'full dark');
 }
 function answer(v) {
-  const q = qz.qs[qz.i]; if (qz.wait) return; qz.wait = true; const ok = v === q.ok; qz.log = [...(qz.log || []), ok ? 'ok' : 'ko']; if (ok) qz.ok++; if (qz.b) { qz.b.qz = { qs: qz.qs, i: qz.i + 1, ok: qz.ok, log: qz.log }; save(qz.b); } navigator.vibrate?.(ok ? 30 : [40, 60, 40]);
+  const q = qz.qs[qz.i]; if (qz.wait) return; qz.wait = true; const ok = v === q.ok; qz.log = [...(qz.log || []), ok ? 'ok' : 'ko']; if (ok) qz.ok++; if (qz.b) { qz.b.qz = { qs: qz.qs, i: qz.i + 1, ok: qz.ok, log: qz.log, v: 2 }; save(qz.b); } navigator.vibrate?.(ok ? 30 : [40, 60, 40]);
   document.querySelectorAll('.ans button').forEach(e => { if (e.dataset.v === q.ok) e.classList.add('ok'); else if (e.dataset.v === v) e.classList.add('ko'); e.disabled = true; });
   const me = qz; setTimeout(() => { if (qz !== me || !sheet.open) return; qz.wait = false; qz.i++; quiz(); }, ok ? 750 : 1700);
 }
@@ -451,7 +453,7 @@ async function epub(file, k) {
   if (!file) return; if (!/\.epub$/i.test(file.name)) return toast('Il me faut un fichier .epub.'); if (file.size > 20e6) return toast('Fichier trop lourd : 20 Mo maximum.');
   toast('Lecture de l\'EPUB…'); let b = k === 'one' ? get(ui.id) : null;
   if (!b) { let m; try { m = await readEpub(await file.arrayBuffer()); } catch { return toast('Ce fichier n\'est pas un EPUB lisible.'); } const o = { ...m, t: m.t || file.name.replace(/\.epub$/i, ''), a: m.a || 'Auteur inconnu' }, c = CATALOG.find(x => same(x, o)); b = books.find(x => same(x, o)) || put({ ...c, id: 'e-' + slug(o.t + ' ' + o.a) + '-' + Date.now().toString(36), g: c?.g || [], ...o }, 'pal'); }
-  try { await S.putEpub(b.id, file); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id);
+  try { await S.putEpub(b.id, file); novels.delete(b.id); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id);
 }
 async function kindle(file) {
   if (!file) return; const l = clippings(await file.text()); if (!l.length) return toast('Je ne reconnais pas ce fichier.'); let neu = 0, q = 0;
@@ -496,7 +498,7 @@ const A = {
   addq: () => { const b = cur(), q = $('#f-q').value.trim(); if (!q) return toast('Écris ou photographie un passage.'); b.quotes = [...(b.quotes || []), q]; ui.fold = 'q'; upd(b); toast('Citation gardée.'); }, rmq: d => { const b = cur(); b.quotes.splice(+d.v, 1); ui.fold = 'q'; upd(b); }, phr: (d, el) => { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); $('#f-q').value = [...document.querySelectorAll('.phr [aria-pressed=true]')].map(e => e.textContent).join(' '); },
   seal: () => { const b = cur(), text = $('#f-cap').value.trim(); if (!text) return; const y = today(); b.capsule = { text, open: (+y.slice(0, 4) + 1) + (y.slice(4) === '-02-29' ? '-03-01' : y.slice(4)) }; upd(b); toast('Scellée. À dans un an.'); }, rmcap: () => { const b = cur(); delete b.capsule; upd(b); },
   del: (d, el) => { if (!el.dataset.ok) { el.dataset.ok = 1; el.textContent = 'Confirmer la suppression'; return; } const b = cur(); if (b.epub) S.delEpub(b.id).catch(() => { }); if (b.shot) S.delEpub('cov-' + b.id).catch(() => { }); S.del(b.id); if (S.live) books = books.filter(x => x !== b); else S.open(x => books = x); if (b.st === 'wish') publish(); sheet.close(); render(true); toast('Livre supprimé.'); },
-  rmepub: async () => { const b = cur(); try { await S.delEpub(b.id); delete b.epub; upd(b); } catch { toast('Le fichier n\'a pas pu être retiré.'); } },
+  rmepub: async () => { const b = cur(); try { await S.delEpub(b.id); novels.delete(b.id); delete b.epub; upd(b); } catch { toast('Le fichier n\'a pas pu être retiré.'); } },
   dl: async () => { const b = cur(); try { const f = await S.getEpub(b.id); if (!f) throw 0; const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = b.epub.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } catch { toast('Le fichier est introuvable.'); } },
   copy: d => copy(d.v), cam, isbn: () => code($('#isbn').value), fakescan: () => { const l = CATALOG.filter(b => b.col), b = l[Math.random() * l.length | 0]; results = [b]; $('#res').innerHTML = hit(b); toast('Scan simulé'); },
   reserve: (d, el) => { el.parentElement.innerHTML = `<input id="by" aria-label="Ton prénom" placeholder="Ton prénom" maxlength="40"><button class="btn" data-act="reserve2" data-id="${esc(d.id)}">Réserver</button>`; $('#by').focus(); },

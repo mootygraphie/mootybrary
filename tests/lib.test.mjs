@@ -140,3 +140,14 @@ test('quiz : jamais de texte étranger', async () => {
   for (const t of ['Dark Matter', 'Upgrade', 'Famous', 'Rébellion : Wayward Pines, T2', 'Destruction : Wayward Pines, T3', 'Wayward Pines, tome 1 : Révélation', 'Wayward Pines - Tome 3 : Destruction']) assert.ok(w(t, 'Blake Crouch'), t);
   assert.ok(w('The Hunger Games', 'Suzanne Collins')); assert.ok(w('The Hunger Games (Hunger Games, Book One)', 'Suzanne Collins')); assert.ok(!w('Dark Matter', 'Michelle Paver')); assert.ok(!w('Dune', 'Quelqu\'un Dautre'));
 });
+
+test('quiz : l\'histoire avant les textes à trous', async () => {
+  const G = await import('../public/game.js'), { fromPlot, fromText } = await import('../public/plot.js');
+  const gap = q => /_____/.test(q.q);
+  const long = 'Chaque soir, la jeune Maëlle surveille la mer depuis la côte. Son frère Yann, ancien marin revenu de loin, ne dort plus dans la maison. Un matin, une lettre relance une enquête que tout le village croyait oubliée. Le vieux pêcheur refuse de parler du naufrage qui a tout changé. La tempête approche et les bateaux restent au port pour la nuit. Quand la lampe du phare s\'éteint, Maëlle descend seule dans la crique avec un couteau. Au fond de la grotte, elle trouve le journal de son père et une clé rouillée. Le maire promet une récompense à qui retrouvera la cloche de la chapelle.';
+  const b = { t: 'La Lampe', a: 'Zoé Kervadec', id: 'x' }, q = fromPlot(b, [long]); assert.equal(q.length, 5); assert.ok(!q.some(gap)); assert.ok(q.every(x => new Set(x.a).size === 4 && x.a.includes(x.ok)));
+  assert.deepEqual(fromText(b, []), []); assert.deepEqual(fromText(b, ['The cat sat on the mat. '.repeat(3000)]), []);
+  const w = (t, a) => G.written({ t, a })?.[0].q; assert.match(w('Le monde perdu', 'Michael Crichton'), /dinosaures/); assert.match(w('Le Monde perdu', 'Arthur Conan Doyle'), /prétend/); assert.ok(!w('Le Monde perdu', ''));
+  for (const [t, a] of [['La couleur venue d\'ailleurs', 'Howard Philips LOVECRAFT'], ['L\'Ombre immémoriale', 'H. P. Lovecraft'], ['Les Carnets Lovecraft : Le Molosse', 'Howard Philips Lovecraft, Armel Gaulme'], ['Les Carnets Lovecraft - Les Rats dans les murs', 'Howard Phillips Lovecraft'], ['Les montagnes hallucinées', 'Howard Phillips Lovecraft'], ['L\'Amulette', 'Michael McDowell'], ['20 000 Lieues Sous les Mers', 'Jules Verne'], ['Exercices de Style', 'Raymond Queneau']]) assert.ok(w(t, a), t);
+  assert.ok(!w('Moi, Peter Pan', 'Michael Roch'));
+});

@@ -65,7 +65,7 @@ export function diet(books, now = new Date()) {
   return { read, pal, months: read ? Math.ceil(pal / (read / 12)) : null };
 }
 // EPUB = zip. On lit seulement l'index puis les fichiers utiles.
-export async function readEpub(buf) {
+async function unzip(buf) {
   const v = new DataView(buf), u = new Uint8Array(buf), dec = new TextDecoder();
   let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
   if (e < 0) throw Error('zip');
@@ -80,7 +80,22 @@ export async function readEpub(buf) {
     const s = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), raw = u.subarray(s, s + f.size);
     return f.m ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : dec.decode(raw);
   };
-  const opf = await text((await text('META-INF/container.xml')).match(/full-path="([^"]+)"/)[1]);
+  const root = (await text('META-INF/container.xml')).match(/full-path="([^"]+)"/)[1];
+  return { files, text, root, opf: await text(root) };
+}
+/** Texte des chapitres, dans l'ordre de lecture. Vide si le fichier est protégé ou illisible. */
+export async function epubText(buf) {
+  const { files, text, root, opf } = await unzip(buf), dir = root.replace(/[^/]*$/, ''), at = (s, n) => s.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1] || '';
+  const item = new Map([...opf.matchAll(/<(?:opf:)?item\s[^>]*>/g)].map(([s]) => [at(s, 'id'), at(s, 'href')])), out = [];
+  for (const [s] of opf.matchAll(/<(?:opf:)?itemref\s[^>]*>/g)) {
+    let h = (item.get(at(s, 'idref')) || '').replace(/#.*/, '').replace(/&amp;/g, '&'); try { h = decodeURIComponent(h); } catch { }
+    const name = (dir + h).split('/').reduce((o, x) => (x === '..' ? o.pop() : x !== '.' && o.push(x), o), []).join('/'); if (!files[name]) continue;
+    try { out.push((await text(name)).replace(/<(head|style|script|sup)\b[\s\S]*?<\/\1>/gi, '').replace(/\s+/g, ' ').replace(/<(br|\/p|\/div|\/h\d|\/li)[^>]*>/gi, '\n')); } catch { }
+  }
+  return out;
+}
+export async function readEpub(buf) {
+  const { opf } = await unzip(buf);
   const clean = s => (s || '').replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
   const tag = n => clean(opf.match(new RegExp(`<dc:${n}[^>]*>([\\s\\S]*?)</dc:${n}>`))?.[1]);
   const isbn = [...opf.matchAll(/<dc:identifier[^>]*>([\s\S]*?)<\/dc:identifier>/g)].map(m => isbn13(clean(m[1]))).find(Boolean) || null;
