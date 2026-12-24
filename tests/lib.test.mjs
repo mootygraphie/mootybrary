@@ -44,14 +44,25 @@ test('quadrilatère : retrouve les coins malgré les bords émoussés', async ()
   [[10, 10], [90, 14], [84, 97], [14, 90]].forEach((c, i) => assert.ok(Math.hypot(Q[i][0] - c[0], Q[i][1] - c[1]) < 4, JSON.stringify(Q)));
 });
 test('quiz : cinq questions, quatre réponses distinctes', async () => {
-  const G = await import('../public/game.js'), D = demo();
-  for (const b of CATALOG) { const q = G.bookQuiz(b, D); assert.equal(q.length, 5, b.t); for (const x of q) { assert.equal(new Set(x.a).size, 4, b.t + ' / ' + x.q); assert.ok(x.a.includes(x.ok)); } assert.equal(new Set(q.map(x => x.q)).size, 5, b.t); }
+  const G = await import('../public/game.js');
+  for (const b of CATALOG) { const q = G.bookQuiz(b); assert.equal(q.length, 5, b.t); for (const x of q) { assert.equal(new Set(x.a).size, 4, b.t + ' / ' + x.q); assert.ok(x.a.includes(x.ok)); } assert.equal(new Set(q.map(x => x.q)).size, 5, b.t); }
   assert.deepEqual([0, 2, 3, 4, 5].map(G.tier), [0, 0, 1, 2, 3]);
-  assert.equal(G.locked({ lock: 1000 + 7 * 864e5 }, 1000), 7); assert.equal(G.locked({ lock: 1000 }, 1000), 0); assert.equal(G.locked({}), 0);
+  assert.equal(G.locked({ plot: 1, lock: 1000 + 7 * 864e5 }, 1000), 7); assert.equal(G.locked({ plot: 1, lock: 1000 }, 1000), 0); assert.equal(G.locked({}), 0);
 });
 test('recherches tirées d\'une couverture mal lue', async () => { const { asks } = await import('../public/lib.js'); const q = asks('FREÏÜ\nVAR\nse bûrs vite et\n-<reviens tard\nmét\nHu. SES es,\n\nses\nreviens targ\nvite\nFlammarion\npe'); assert.ok(q.length <= 4 && q.some(s => /reviens/.test(s)), q.join('|')); assert.equal(q[0], 'vite reviens'); assert.deepEqual(asks('+\n4\n|'), []); });
 test('stats : année en cours, année passée, depuis toujours', async () => {
   const { stats } = await import('../public/lib.js'); const L = [{ t: 'A', a: 'X', p: 300, r: 4, y: 1965, g: ['sf'], date: '2026-01-10' }, { t: 'B', a: 'X', p: 100, r: 5, y: 2001, g: ['sf', 'humour'], date: '2026-01-31' }, { t: 'C', a: 'Z', date: '2024-06-02' }, { t: 'D', a: 'Z' }];
   const s = stats(L, '2026', '2026-01-31'); assert.equal(s.n, 2); assert.equal(s.pages, 400); assert.equal(s.mean, 4.5); assert.equal(s.ppd, 13); assert.equal(s.bars[0].n, 2); assert.equal(s.bars.length, 12); assert.deepEqual(s.genres[0], ['sf', 2]); assert.equal(s.long.t, 'A'); assert.equal(s.best.t, 'B'); assert.deepEqual(s.decades.map(d => d[1]), [1, 1]);
   const all = stats(L, '', '2026-01-31'); assert.equal(all.n, 4); assert.deepEqual(all.bars.map(b => [b.k, b.n]), [['2024', 1], ['2025', 0], ['2026', 2]]); assert.equal(stats([], '', '2026-01-01').ppd, 0); assert.equal(stats(L, '2024', '2026-01-31').long, undefined);
+});
+
+test('quiz : uniquement sur l\'histoire', async () => {
+  const G = await import('../public/game.js'), { CATALOG } = await import('../public/data.js'), { fromPlot } = await import('../public/plot.js');
+  const fiche = /quelle année|combien de pages|qui a écrit|rayon|plus ancien|est paru/i;
+  for (const b of CATALOG) { const q = G.bookQuiz(b); assert.equal(q?.length, 5, b.t); for (const x of q) { assert.equal(new Set(x.a).size, 4, x.q); assert.ok(x.a.includes(x.ok)); assert.doesNotMatch(x.q, fiche); } }
+  const w = (t, a) => !!G.written({ t, a }); assert.ok(w('Dune - Tome 1', 'Frank Herbert')); assert.ok(!w('Silo : Origines', 'Hugh Howey')); assert.ok(!w('Dune, tome 2', 'Frank Herbert'));
+  assert.ok(!G.sameStory({ t: 'La Femme de ménage', a: 'Freida McFadden' }, 'La Femme de ménage voit tout', 'Freida McFadden'));
+  const b = { t: 'Le Phare', a: 'Zoé Kervadec', id: 'x' }, plot = '<p>Chaque soir, la jeune Maëlle surveille la mer depuis la côte.</p><p>Un matin, une lettre de son frère Yann relance une enquête oubliée.</p><p>Au village, le vieux pêcheur refuse de parler du naufrage qui a tout changé.</p><p>Elle découvre alors un secret que sa famille cachait depuis des années.</p><p>Roman lauréat du prix des lecteurs, traduit en 12 langues.</p>';
+  const q = fromPlot(b, [plot]); assert.ok(q.length >= 4); assert.ok(!q.some(x => /prix|traduit/.test(x.q + x.a)));
+  assert.equal(G.bookQuiz(b, []), null); assert.deepEqual(fromPlot(b, []), []); assert.equal(G.locked({ ...b, lock: Date.now() + 9e8 }), 0);
 });

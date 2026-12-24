@@ -85,6 +85,12 @@ export async function apple(q) {
     return ((await r.json()).results || []).filter(d => d.artworkUrl100 && d.trackName).map(d => ({ id: 'ap-' + d.trackId, t: d.trackName.replace(/ - (Tome|Prix|Grand Prix|L'intégrale|Edition|Édition).*$/i, ''), a: d.artistName || 'Auteur inconnu', y: +(d.releaseDate || '').slice(0, 4) || null, g: genres(d.genres), cover: d.artworkUrl100.replace(/\/[^/]+$/, '/2000x3200bb.jpg'), isbn: d.artworkUrl100.match(/\/(97[89]\d{10})/)?.[1] || null, pub: 'Apple Livres' }));
   } catch { return []; }
 }
+/** Résumés d'éditeur trouvés en ligne : [{t, a, isbn, d}] */
+export async function plots(b) {
+  const q = b.t + ' ' + b.a, k = await conf(), get = async (u, f) => { try { const r = await net(u); return r.ok ? f(await r.json()) : []; } catch { return []; } };
+  const g = q => k ? get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR&langRestrict=fr&q=${encodeURIComponent(q)}&key=${k}`, j => (j.items || []).map(({ volumeInfo: v }) => ({ t: v.title + (v.subtitle ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || '', isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier, d: v.description }))) : [];
+  return (await Promise.all([get(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=20&term=${encodeURIComponent(q)}`, j => (j.results || []).map(d => ({ t: d.trackName || '', a: d.artistName || '', d: d.description }))), g(q), b.isbn ? g('isbn:' + b.isbn) : []])).flat().filter(x => x.d);
+}
 /** Même édition (ISBN) chez Google : souvent l'original de l'éditeur, 1500 px et plus */
 export async function byIsbn(isbn) { const k = await conf(); if (!k || !isbn) return null; try { const r = await net(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&country=FR&key=${k}`), v = r.ok && (await r.json()).items?.find(i => i.volumeInfo.imageLinks); return v ? `https://books.google.com/books/content?id=${v.id}&printsec=frontcover&img=1&zoom=3` : null; } catch { return null; } }
 /** Toutes les couvertures officielles d'un titre : [{cover, pub, y, isbn, fr}] */

@@ -3,7 +3,7 @@ import { COVERS } from './covers.js';
 import { esc, norm, hash, isbn13, same, cultura, isCultura, recommend, duel, diet, readEpub, clippings, surname, heard, asks, stats } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
-import { demoStore, fireStore, online, editions, byIsbn, apple } from './store.js';
+import { demoStore, fireStore, online, editions, byIsbn, apple, plots } from './store.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
 const LIVE = /\.(web\.app|firebaseapp\.com)$|^localhost$/.test(location.hostname);
@@ -225,7 +225,17 @@ function sw(v) {
 
 /* ---------- jeux ---------- */
 let qz;
-function startQuiz(b) { const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b); qz = b?.qz ? { b, ...b.qz } : { b, qs: b ? G.bookQuiz(b, books) : G.dailyQuiz(lu), i: 0, ok: 0 }; quiz(); }
+const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien)|à peu près combien de pages/, plotOf = async b => LIVE ? (await plots(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
+async function startQuiz(b) {
+  const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
+  if (b?.qz?.qs.some(q => OLD.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
+  let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
+  if (LIVE && far.length) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
+  const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))); if (LIVE && far.length && !$('.load')) return;
+  if (b && !qs) { qs = G.bookQuiz(b, m.get(b.id)); if (qs) b.plot = 1; } if (!b) qs = G.dailyQuiz(b ? [b] : lu, m);
+  if (!qs?.length) return show(`<div class="end"><div class="reveal shut">${M.lock}</div><h1>Pas encore de quiz</h1><p>${b ? 'Je n\'ai pas trouvé assez de choses sur cette histoire pour poser de vraies questions.' : 'Il me faut un livre lu dont je connaisse l\'histoire.'}</p><button class="btn" data-act="close">D'accord</button></div>`, 'full dark');
+  qz = { b, qs, i: 0, ok: 0 }; quiz();
+}
 function quiz() {
   const { b, qs, i } = qz, q = qs[i]; if (!q) return endQuiz(); const src = b || books.find(x => x.t === q.t);
   show(`<div class="qz" style="${src ? tint(src) : ''}"><div class="steps" role="img" aria-label="Question ${i + 1} sur ${qs.length}">${qs.map((_, k) => `<i class="${qz.log?.[k] ?? (k === i ? 'cur' : '')}"></i>`).join('')}</div>${src ? `<div class="qc">${/De quel livre/.test(q.q) ? '' : cv(src)}</div>` : ''}<h1>${esc(q.q)}</h1><div class="ans">${q.a.map(a => `<button data-act="ans" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>`, 'full dark');
