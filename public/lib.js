@@ -13,6 +13,19 @@ export function isbn13(raw) {
   return null;
 }
 export const same = (x, y) => (x.isbn && x.isbn === y.isbn) || (norm(x.t) === norm(y.t) && norm(x.a) === norm(y.a));
+// Titres sous lesquels le même livre peut être rangé (titre original, ancienne traduction)
+const ALT = new Map(`blade runner=les androides revent ils de moutons electriques/do androids dream of electric sheep|1984=nineteen eighty four/mil neuf cent quatre vingt quatre|shining=l enfant lumiere/the shining|projet derniere chance=project hail mary|seul sur mars=the martian|le probleme a trois corps=the three body problem|la foret sombre=the dark forest|le messie de dune=dune messiah|la chute d hyperion=the fall of hyperion|fondation=foundation|les robots=i robot|neuromancien=neuromancer|le maitre du haut chateau=the man in the high castle|la main gauche de la nuit=the left hand of darkness|les depossedes=the dispossessed|le meilleur des mondes=brave new world|chroniques martiennes=the martian chronicles|la servante ecarlate=the handmaid s tale|la route=the road|silo=wool|des fleurs pour algernon=flowers for algernon|le guide du voyageur galactique=the hitchhiker s guide to the galaxy/h2g2|l eveil du leviathan=leviathan wakes/the expanse|la strategie ender=ender s game/le cycle d ender|2001 l odyssee de l espace=2001 a space odyssey|l espace d un an=the long way to a small angry planet|un psaume pour les recycles sauvages=a psalm for the wild built|le nom du vent=the name of the wind/chronique du tueur de roi|la huitieme couleur=the colour of magic|de bons presages=good omens|le hobbit=the hobbit/bilbo le hobbit/bilbo|l apprenti assassin=assassin s apprentice|le chateau de hurle=howl s moving castle/le chateau ambulant|ca=it|22 11 63=11 22 63|le nom de la rose=il nome della rosa|le crime de l orient express=murder on the orient express|le chien des baskerville=the hound of the baskervilles|les hommes qui n aimaient pas les femmes=the girl with the dragon tattoo|l etranger=the stranger|le petit prince=the little prince|kafka sur le rivage=kafka on the shore|vingt mille lieues sous les mers=20 000 lieues sous les mers/20000 lieues sous les mers`.split('|').map(l => l.split('=')).map(([k, v]) => [k, v.split('/')]));
+const NOISE = /^((tome|livre|volume|vol|t|partie|episode|numero|n) ?\d*|[ivx]+|\d{1,2}|l? ?integrale.*|roman|poche|edition.*|nouvelle (edition|traduction).*|texte integral|collector.*|coffret.*|illustree?)$/;
+const segs = t => String(t || '').split(/\s*[:(),;/[\]–—|]\s*|\s+-\s+|\.\s+/).map(x => norm(x).replace(/ (tome|livre|volume|vol|t) ?\d+$/, '').replace(/ (l )?integrale$/, '').replace(/(?<=[a-z]) \d$/, '')).filter(x => x && !NOISE.test(x));
+/** Pour les suggestions : ai-je déjà ce livre, sous n'importe quel titre d'éditeur ? Dans le doute, on ne le propose pas. */
+export function owned(b, c) {
+  if (same(b, c)) return true;
+  const who = x => norm(x).split(' ').filter(w => w.length > 2), A = who(b.a), C = who(c.a); if (A.length && norm(b.a) !== 'auteur inconnu' && !A.some(w => C.includes(w))) return false;
+  const mine = new Set([norm(b.t), ...segs(b.t)]), S = segs(c.t), core = S.at(-1) || norm(c.t), names = [norm(c.t), core, ...(ALT.get(norm(c.t)) || []), ...(ALT.get(core) || [])];
+  if (names.some(n => mine.has(n) || mine.has(n.replace(/^(le|la|les|l|the) /, '')))) return true;
+  const B = segs(b.t); if (S.length > 1 && B.length === 1 && B[0] === S[0]) return true;
+  return /integrale|cycle|coffret|trilogie/.test(norm(b.t)) && ` ${norm(b.t)} `.includes(` ${core} `);
+}
 // Lien Cultura : le lien exact s'il a été collé, sinon une recherche (ISBN de préférence).
 export function cultura(b) {
   if (isCultura(b.cultura)) return b.cultura;
@@ -21,7 +34,7 @@ export function cultura(b) {
 export function isCultura(u) { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)cultura\.com$/.test(x.hostname); } catch { return false; } }
 export function recommend(books, pool, no = []) {
   const read = books.filter(b => b.st === 'lu' && b.r);
-  return pool.filter(c => !no.includes(c.id) && !books.some(b => same(b, c))).map(c => {
+  return pool.filter(c => !no.includes(c.id) && !books.some(b => owned(b, c))).map(c => {
     let score = 0, best = null, top = 0;
     for (const b of read) {
       const g = b.g || [], common = (c.g || []).filter(x => g.includes(x)).length;

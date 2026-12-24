@@ -25,7 +25,7 @@ test('quiz et reliques cohérents', () => {
   for (const b of CATALOG) { const q = G.bookQuiz(b, demo()); assert.equal(q.length, 5, b.t); for (const x of q) { assert.equal(x.a.length, 4, x.q); assert.equal(new Set(x.a).size, 4, x.q); assert.ok(x.a.includes(x.ok)); assert.ok(x.q.length > 8); } }
   for (const r of G.RELICS) assert.ok(CATALOG.some(b => b.t === r.t) && r.s, r.t);
   assert.equal(G.dailyQuiz(demo().filter(b => b.st === 'lu')).length, 5); assert.ok(CATALOG.every(b => G.country(b.a)), CATALOG.filter(b => !G.country(b.a)).map(b => b.a).join());
-  assert.equal(G.trophies(demo(), {}).length, 12); assert.equal(G.defis(demo(), {}).length, 5);
+  { const T = G.trophies(demo(), {}); assert.ok(T.length >= 40); assert.equal(new Set(T.map(t => t.n)).size, T.length); assert.ok(T.every(t => t.s && Number.isFinite(t.v) && t.v <= t.m)); assert.ok(G.trophies([], { tro: ['Centurion'] }).find(t => t.n === 'Centurion').ok); assert.equal(G.trophies([], {}).filter(t => t.ok).length, 0); } assert.equal(G.defis(demo(), {}).length, 5);
 });
 test('série de jours', () => { let m = G.played({}, '2026-03-01', 3); m = G.played(m, '2026-03-02', 5); m = G.played(m, '2026-03-02', 1); assert.equal(m.streak, 2); assert.equal(m.quizOk, 9); assert.equal(G.played(m, '2026-03-09', 0).streak, 1); });
 
@@ -81,4 +81,11 @@ test('reliques : un objet lié à l\'histoire, plus de plumes', async () => {
 test('reliques : une semaine avant de viser mieux', async () => {
   const G = await import('../public/game.js'), now = Date.parse('2026-05-10T12:00:00Z'), b = { t: 'Dune', a: 'Frank Herbert', medal: 1, won: '2026-05-09' };
   assert.equal(G.locked(b, now), 6); assert.equal(G.locked({ ...b, won: '2026-05-01' }, now), 0); assert.equal(G.locked({ ...b, won: '2026-05-01', lock: now + 7 * 864e5 }, now), 7); assert.equal(G.locked({ ...b, medal: 3, lock: now + 9e8 }, now), 0);
+});
+
+test('Pour toi : jamais un livre que j\'ai, quel que soit son titre d\'éditeur', async () => {
+  const { owned } = await import('../public/lib.js'), C = t => CATALOG.find(c => c.t === t), has = (t, a, c) => owned({ t, a }, C(c));
+  for (const [t, a, c] of [['Dune - Tome 1', 'Frank Herbert', 'Dune'], ['Dune : édition collector', 'Herbert, Frank', 'Dune'], ['Le cycle de Fondation, tome 1 : Fondation', 'Isaac Asimov', 'Fondation'], ['Fondation - L\'intégrale', 'Isaac Asimov', 'Fondation'], ['Hypérion (Les Cantos d\'Hypérion, tome 1)', 'Dan Simmons', 'Hypérion'], ['Millénium 1', 'Stieg Larsson', CATALOG.find(c => /^Millénium/.test(c.t)).t], ['Les Hommes qui n\'aimaient pas les femmes', 'Stieg Larsson', CATALOG.find(c => /^Millénium/.test(c.t)).t], ['L\'Assassin royal (Tome 1)', 'Robin Hobb', 'L\'Assassin royal : L\'Apprenti assassin'], ['Les androïdes rêvent-ils de moutons électriques ?', 'Philip K. Dick', 'Blade Runner'], ['Le Problème à trois corps', 'Cixin Liu', 'Le Problème à trois corps'], ['1984 - Nouvelle traduction', 'George Orwell, Josée Kamoun', '1984'], ['La Route', 'Auteur inconnu', 'La Route'], ['The Martian', 'Andy Weir', 'Seul sur Mars'], ['De bons présages', 'Neil Gaiman, Terry Pratchett', 'De bons présages'], ['2001, l\'odyssée de l\'espace', 'Arthur C. Clarke', '2001 : L\'Odyssée de l\'espace'], ['Ça - tome 1', 'Stephen King', 'Ça'], ['Solaris', 'Stanisław Lem', 'Solaris'], ['Silo - Tome 1', 'Hugh Howey', 'Silo']]) assert.ok(has(t, a, c), t);
+  for (const [t, a, c] of [['Le Messie de Dune', 'Frank Herbert', 'Dune'], ['La Chute d\'Hypérion', 'Dan Simmons', 'Hypérion'], ['Les Annales du Disque-monde : Mortimer', 'Terry Pratchett', 'Les Annales du Disque-monde : La Huitième Couleur'], ['La Route', 'Jack London', 'La Route'], ['Shining', 'Stephen King', 'Ça']]) assert.ok(!has(t, a, c), t);
+  const mine = ['pal', 'lu', 'cours', 'wish'].map((st, i) => ({ t: ['Dune - Tome 1', 'Ubik (poche)', 'Hypérion - Les Cantos', 'Solaris : roman'][i], a: ['Frank Herbert', 'Philip K. Dick', 'Dan Simmons', 'Stanislas Lem'][i], st, id: 'x' + i, r: 5, g: ['sf', 'classique'] })), r = recommend(mine, CATALOG).map(c => c.t); assert.ok(r.length); for (const t of ['Dune', 'Ubik', 'Hypérion', 'Solaris']) assert.ok(!r.includes(t), t);
 });
