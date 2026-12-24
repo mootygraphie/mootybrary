@@ -3,7 +3,7 @@ const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: Ma
 const px = (c, w = c.width, h = c.height) => { const k = c.width === w && c.height === h && c.getContext ? c : (() => { const n = mk(w, h), x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, h); return n; })(); return k.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h); };
 
 export async function load(file) {
-  const i = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1800 / Math.max(i.width, i.height)), c = mk(i.width * k, i.height * k), x = c.getContext('2d');
+  const i = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 2200 / Math.max(i.width, i.height)), c = mk(i.width * k, i.height * k), x = c.getContext('2d');
   x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); i.close?.(); return c;
 }
 /** Quatre coins (0..1) : le fond est modélisé depuis les bords (teinte + dégradé de lumière), ce qui s'en écarte est le livre. */
@@ -52,10 +52,10 @@ export function homography([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, D = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / D, h = (dx1 * sy - sx * dy1) / D;
   return (u, v) => { const k = g * u + h * v + 1; return [((x1 - x0 + g * x1) * u + (x3 - x0 + h * x3) * v + x0) / k, ((y1 - y0 + g * y1) * u + (y3 - y0 + h * y3) * v + y0) / k]; };
 }
-/** Couverture à plat, au plus 800 px de large, couleurs ravivées */
-export function flatten(c, P) {
+/** Couverture à plat, au plus `max` px de large, couleurs ravivées */
+export function flatten(c, P, max = 800) {
   const W = c.width, H = c.height, len = (a, b) => Math.hypot((a[0] - b[0]) * W, (a[1] - b[1]) * H), rw = (len(P[0], P[1]) + len(P[3], P[2])) / 2, rh = (len(P[0], P[3]) + len(P[1], P[2])) / 2;
-  const w = Math.round(Math.min(800, Math.max(300, rw))), h = Math.round(w * Math.min(1.9, Math.max(1, rh / rw))), s = px(c).data, o = mk(w, h), x = o.getContext('2d'), out = x.createImageData(w, h), q = out.data, m = homography(P);
+  const w = Math.round(Math.min(max, Math.max(300, rw))), h = Math.round(w * Math.min(1.9, Math.max(1, rh / rw))), s = px(c).data, o = mk(w, h), x = o.getContext('2d'), out = x.createImageData(w, h), q = out.data, m = homography(P);
   for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
     const [u, v] = m((i + .5) / w, (y + .5) / h), X = Math.max(0, Math.min(W - 1.001, u * W - .5)), Y = Math.max(0, Math.min(H - 1.001, v * H - .5)), a = X | 0, b = Y | 0, fx = X - a, fy = Y - b, p = (b * W + a) * 4, r = p + W * 4, e = (y * w + i) * 4;
     for (let k = 0; k < 3; k++) q[e + k] = (s[p + k] * (1 - fx) + s[p + 4 + k] * fx) * (1 - fy) + (s[r + k] * (1 - fx) + s[r + 4 + k] * fx) * fy; q[e + 3] = 255;
@@ -66,6 +66,8 @@ export function flatten(c, P) {
   const t = q.slice(), l = w * 4; for (let y = 1; y < h - 1; y++) for (let i = 1; i < w - 1; i++) for (let k = 0; k < 3; k++) { const e = y * l + i * 4 + k; q[e] = t[e] * 2 - (t[e - 4] + t[e + 4] + t[e - l] + t[e + l]) / 4; }
   x.putImageData(out, 0, 0); return o;
 }
+/** Rogne un filet tout autour : le bord de la table ne doit pas dépasser quand la photo sert de couverture */
+export const inset = P => { const m = [0, 1].map(a => P.reduce((s, p) => s + p[a], 0) / 4); return P.map(p => p.map((v, a) => m[a] + (v - m[a]) * .97)); };
 /** Empreinte : image minuscule, normalisée par canal */
 const N = 20, M = 30;
 export function sig(c) { const d = px(c, N, M).data, o = []; for (let k = 0; k < 3; k++) { const v = []; for (let i = k; i < d.length; i += 4) v.push(d[i]); const m = v.reduce((a, b) => a + b) / v.length, s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) + 6; o.push(v.map(x => (x - m) / s), [m]); } return o; }

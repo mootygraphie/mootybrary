@@ -309,7 +309,7 @@ async function cam() {
 }
 /* ---------- photo de couverture ---------- */
 let ph;
-const shoot = k => `<div class="snap one"><label class="cv1">${I.cam}<strong>Prendre la photo</strong><span>Livre à plat, sur un fond uni, sans reflet</span><input type="file" id="cov-${k}" data-cover="${k}" accept="image/*" capture="environment" class="vh"></label></div><label class="btn alt">Choisir dans mes photos<input type="file" data-cover="${k}" accept="image/*" class="vh"></label><p class="mut">${LIVE ? 'Ta photo sert à retrouver ton édition en ligne. J\'ajoute la couverture officielle, dans la meilleure définition disponible.' : 'Ta photo sert à retrouver la couverture officielle. Cette démo n\'a pas accès à Internet : elle ne connaît que ses 55 livres. En ligne, elle cherchera dans Google Livres, Apple Livres et Open Library.'}</p>`;
+const shoot = k => `<div class="snap one"><label class="cv1">${I.cam}<strong>Prendre la photo</strong><span>Livre à plat, sur un fond uni, sans reflet</span><input type="file" id="cov-${k}" data-cover="${k}" accept="image/*" capture="environment" class="vh"></label></div><label class="btn alt">Choisir dans mes photos<input type="file" data-cover="${k}" accept="image/*" class="vh"></label><p class="mut">${LIVE ? 'Ta photo sert à retrouver ton édition en ligne. Si je ne trouve pas mieux, c\'est elle qui sert de couverture.' : 'Ta photo sert à retrouver la couverture officielle. Cette démo n\'a pas accès à Internet : elle ne connaît que ses 55 livres. Si je ne trouve pas mieux, c\'est elle qui sert de couverture.'}</p>`;
 async function photo(f, k) {
   if (!f) return; let c; try { c = await C.load(f); } catch { return toast('Photo illisible.'); }
   ph = { c, P: C.corners(c), b: k === 'one' ? get(ui.id) : null }; const w = Math.min(wide(), innerHeight * .6 * c.width / c.height);
@@ -320,15 +320,15 @@ async function photo(f, k) {
   box.querySelectorAll('button').forEach((e, i) => { let o; e.onpointerdown = v => { e.setPointerCapture(v.pointerId); const R = box.getBoundingClientRect(); o = [ph.P[i][0] - v.clientX / R.width, ph.P[i][1] - v.clientY / R.height, R]; }; e.onpointermove = v => { if (o) set(i, o[0] + v.clientX / o[2].width, o[1] + v.clientY / o[2].height); }; e.onpointerup = e.onpointercancel = () => o = null; e.onkeydown = v => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[v.key]; if (d) { v.preventDefault(); set(i, ph.P[i][0] + d[0] * .01, ph.P[i][1] + d[1] * .01); } }; });
 }
 async function cropped() {
-  const me = ph, on = () => ph === me && $('.look'); me.f = C.flatten(me.c, me.P); me.s = C.sig(me.f); me.url = URL.createObjectURL(await C.jpeg(me.f)); me.col = C.dataCol(me.f);
+  const me = ph, on = () => ph === me && $('.look'); me.f = C.flatten(me.c, me.P); me.s = C.sig(me.f); me.out = C.flatten(me.c, C.inset(me.P), 1000); me.url = URL.createObjectURL(await C.jpeg(me.out)); me.col = C.dataCol(me.f);
   show(`<div class="bd stack look"><h1>Je cherche…</h1><div class="lens"><img src="${me.url}" alt="Ta photo redressée"></div><div class="bar"><i id="lkp" style="width:6%"></i></div></div>`, 'full dark');
   const step = p => { if (on() && $('#lkp')) $('#lkp').style.width = 6 + p * 80 + '%'; };
   // D'abord l'image seule : si une couverture connue ressemble franchement, inutile de lire le texte.
   const pool = LIVE ? [] : [...CATALOG, ...books.filter(b => !CATALOG.some(c => same(c, b)))].filter(b => !me.b || same(b, me.b)).filter(src);
   me.l = await rank(pool.map(b => ({ b, cover: src(b) })), me, ''); step(.2);
-  if (!(me.l[0]?.see > .62)) { let txt = ''; try { txt = await (await import('./ocr.js')).readCover(me.f, p => step(.2 + p * .6)); } catch { } me.txt = txt; me.l = await rank(LIVE ? await hunt(me, txt) : me.l, me, txt); }
-  else if (LIVE && me.b) me.l = await rank(await hunt(me, ''), me, '');
-  if (me.l[0]) me.l[0] = await sharpen(me.l[0]); if (on()) results2();
+  if (!(me.l[0]?.see > .62)) { let txt = ''; try { txt = await (await import('./ocr.js')).readCover(me.f, p => step(.2 + p * .6)); } catch { } me.txt = txt; try { me.l = await rank(LIVE ? await hunt(me, txt) : me.l, me, txt); } catch { } }
+  else if (LIVE && me.b) try { me.l = await rank(await hunt(me, ''), me, ''); } catch { }
+  if (me.l[0]) try { me.l[0] = await sharpen(me.l[0]); } catch { } if (on()) results2();
 }
 // Une fois l'édition reconnue, on prend la plus grande image qui existe pour elle.
 async function sharpen(e) {
@@ -362,25 +362,27 @@ async function rank(l, me, txt) {
     return { ...e, see, score, r };
   })); return out.filter(Boolean).sort((x, y) => y.score - x.score).slice(0, 24);
 }
+// Même couverture que sur la photo ? Le livre étant connu, une ressemblance moyenne suffit ; sinon il la faut franche.
+const known = e => !!ph.b || !!ph.hit && same(ph.hit, e.b) || heard(ph.txt || '', e.b) > .7, twin = e => e?.see != null && (e.see > .62 || e.see > .4 && (known(e) || e.see - Math.max(0, ...ph.l.filter(x => !same(x.b, e.b)).map(x => x.see ?? 0)) > .15));
 function results2() {
-  const { l, b, url } = ph, sure = l[0] && (l[0].see > .62 || l[0].see - (l[1]?.see ?? 0) > .25 || heard(ph.txt || '', l[0].b) > .7);
-  show(`<div class="bd stack pick"><h1>${!l.length ? 'Pas trouvée' : b ? 'Ta couverture' : sure ? 'Trouvé' : 'C\'est lequel ?'}</h1>${l[0] ? `<button class="best" data-act="usecov" data-v="0"><img src="${esc(l[0].cover)}" alt="${esc(l[0].b.t)}"></button><p class="ctr"><strong>${esc(l[0].b.t)}</strong><br>${esc(l[0].b.a)}</p><p class="mut ctr">${[l[0].pub, l[0].y, l[0].w && `${l[0].w} × ${l[0].h} px`].filter(Boolean).map(esc).join(' · ')}</p><button class="btn" data-act="usecov" data-v="0">${sure || b ? 'Prendre cette couverture' : 'C\'est celui-là'}</button>` : `<p>${LIVE ? 'Aucune couverture officielle ne ressort. Essaie avec le titre, ou reprends la photo sans reflet.' : 'Ce livre n\'est pas dans le petit catalogue de la démo.'}</p>`}
-  <div class="yours"><img src="${url}" alt=""><span>Ta photo, qui a servi à la recherche</span></div>
-  ${l.length > 1 ? `<h2>${LIVE && (b || sure) ? 'Autres éditions' : 'Ou bien'}</h2><div class="posters d3">${l.slice(1, LIVE ? 24 : 7).map((e, i) => edit(e, i + 1)).join('')}</div>` : ''}
-  ${b || !LIVE ? '' : '<div class="row"><input id="covq" placeholder="Ou tape le titre" aria-label="Titre du livre" style="flex:1"><button class="btn alt" data-act="covq" style="flex:none">Chercher</button></div>'}${l.length ? '' : '<button class="lk" data-act="usecov" data-v="me">Utiliser ma photo en attendant</button>'}</div>`, 'full dark');
+  const { l, b, url } = ph, top = l[0], ok = twin(top); if (!b && !ph.hit && top && known(top)) ph.hit = top.b; const o = b || ph.hit, rest = ok ? l.slice(1) : l;
+  show(`<div class="bd stack pick">${ok ? `<h1>${b ? 'Ta couverture' : 'Trouvé'}</h1><button class="best" data-act="usecov" data-v="0"><img src="${esc(top.cover)}" alt="${esc(top.b.t)}"></button><p class="ctr"><strong>${esc(top.b.t)}</strong><br>${esc(top.b.a)}</p><p class="mut ctr">${[top.pub, top.y, top.w && `${top.w} × ${top.h} px`].filter(Boolean).map(esc).join(' · ')}</p><button class="btn" data-act="usecov" data-v="0">Prendre cette couverture</button><button class="yours" data-act="usecov" data-v="me"><img src="${url}" alt=""><span>Garder plutôt ma photo</span></button>`
+    : `<h1>${o ? 'On garde ta photo' : 'C\'est quel livre ?'}</h1><button class="best" data-act="usecov" data-v="me"><img src="${url}" alt="Ta photo redressée"></button>${o ? `<p class="ctr"><strong>${esc(o.t)}</strong><br>${esc(o.a)}</p>` : ''}<p class="mut ctr">${o ? 'Je n\'ai pas trouvé cette couverture en mieux. J\'ai redressé et nettoyé ta photo.' : rest.length ? 'Touche-le s\'il est plus bas. Sinon, garde ta photo et complète la fiche.' : 'Je ne l\'ai pas reconnu. Garde ta photo et complète la fiche.'}</p><button class="btn" data-act="usecov" data-v="me">Utiliser ma photo</button>`}
+  ${rest.length ? `<h2>${o ? 'Autres couvertures' : 'Ou bien'}</h2><div class="posters d3">${rest.slice(0, LIVE ? 24 : 6).map((e, i) => edit(e, i + l.length - rest.length)).join('')}</div>` : ''}
+  ${b || !LIVE ? '' : '<div class="row"><input id="covq" placeholder="Ou tape le titre" aria-label="Titre du livre" style="flex:1"><button class="btn alt" data-act="covq" style="flex:none">Chercher</button></div>'}</div>`, 'full dark');
 }
 const edit = (e, i) => `<button class="po nat" data-act="usecov" data-v="${i}" aria-label="${esc(e.b.t)}"><span class="cv"><img src="${esc(sized(e.cover, 400))}" alt="" loading="lazy"></span><span class="mut">${esc([e.pub, e.y].filter(Boolean).join(', ') || e.b.t)}</span></button>`;
 async function usecov(v) {
-  let e = ph.l[v]; const b = ph.b, me = ph; if (e && !e.w) { toast('Je prends la meilleure définition…'); e = me.l[v] = await sharpen(e); if (ph !== me) return; } if (b) { await dress(b, e); render(true); book(b.id); return toast('Couverture changée.'); }
+  let e = ph.l[v]; const b = ph.b, me = ph; if (e && !e.w) { toast('Je prends la meilleure définition…'); e = me.l[v] = await sharpen(e); if (ph !== me) return; } if (b) { const ok = await dress(b, e); render(true); book(b.id); return ok && toast(e ? 'Couverture changée.' : 'Ta photo sert de couverture.'); }
   const o = e?.b || ph.hit, h = o && books.find(x => same(x, o)); ph.e = e;
-  show(`<div class="bd stack pick end2"><div class="best"><img src="${esc(e ? e.cover : ph.url)}" alt=""></div>${o ? `<h1>${esc(o.t)}</h1><p>${esc(o.a)}</p>${h ? `<p>Il est déjà chez toi (${ST[h.st]}).</p><button class="btn" data-act="covfor" data-id="${esc(h.id)}">Mettre à jour sa couverture</button>` : `<p class="mut">Où je le range ?</p><div class="four">${[['lu', 'Lu'], ['cours', 'En cours'], ['pal', 'PAL'], ['wish', 'Envie']].map(([k, n]) => `<button class="btn${k === 'lu' ? '' : ' alt'}" data-act="covadd" data-st="${k}">${n}</button>`).join('')}</div>`}` : manual()}</div>`, 'full dark');
+  show(`<div class="bd stack pick end2"><div class="best"><img src="${esc(e ? e.cover : ph.url)}" alt=""></div>${e && ph.url ? '<button class="lk" data-act="covme">Mettre ma photo à la place</button>' : ''}${o ? `<h1>${esc(o.t)}</h1><p>${esc(o.a)}</p>${h ? `<p>Il est déjà chez toi (${ST[h.st]}).</p><button class="btn" data-act="covfor" data-id="${esc(h.id)}">Mettre à jour sa couverture</button>` : `<p class="mut">Où je le range ?</p><div class="four">${[['lu', 'Lu'], ['cours', 'En cours'], ['pal', 'PAL'], ['wish', 'Envie']].map(([k, n]) => `<button class="btn${k === 'lu' ? '' : ' alt'}" data-act="covadd" data-st="${k}">${n}</button>`).join('')}</div>`}` : manual()}</div>`, 'full dark');
 }
 // Couverture officielle : on garde l'adresse. Photo : on range l'image à part, comme un EPUB.
 async function dress(b, e) {
   if (ph.col) b.col = ph.col;
   if (e) { b.cover = e.cover; if (e.isbn) b.isbn = e.isbn; if (b.shot) { S.delEpub('cov-' + b.id).catch(() => { }); delete b.shot; shots.delete(b.id); } }
-  else try { const f = await C.jpeg(ph.f); await S.putEpub('cov-' + b.id, f); b.shot = Date.now(); shots.set(b.id, URL.createObjectURL(f)); } catch { toast('La photo n\'a pas pu être enregistrée.'); }
-  save(b);
+  else try { const f = await C.jpeg(ph.out); await S.putEpub('cov-' + b.id, f); b.shot = Date.now(); shots.set(b.id, URL.createObjectURL(f)); } catch { toast('La photo n\'a pas pu être enregistrée.'); save(b); return false; }
+  save(b); return true;
 }
 function put(b, st) { const n = { ...b, st, date: today(), added: today() }; delete n.score; delete n.because; delete n.elo; if (st === 'wish') n.prio = 2; if (get(n.id)) n.id += '-' + Date.now().toString(36); save(n); return n; }
 async function epub(file, k) {
@@ -409,8 +411,8 @@ const copy = async t => { try { await navigator.clipboard.writeText(t); toast('L
 const cur = () => get(ui.id), upd = b => { save(b); render(true); if (sheet.open) book(b.id); };
 const A = {
   cover: () => { const b = cur(); ph = { b, l: [] }; show(`<div class="bd stack"><h1>La bonne couverture</h1>${shoot('one')}${LIVE ? '<h2>Toutes les éditions</h2><div id="eds"><p>Recherche…</p></div>' : ''}</div>`, 'full'); if (LIVE) editions(b.t, b.a).then(l => { if (!$('#eds')) return; ph.l = l.map(e => ({ b, ...e })); $('#eds').innerHTML = l.length ? `<div class="posters d3">${ph.l.map(edit).join('')}</div>` : '<p>Rien en ligne pour ce titre. Prends la couverture en photo.</p>'; }).catch(() => { if ($('#eds')) $('#eds').innerHTML = '<p>La recherche en ligne ne répond pas.</p>'; }); },
-  cropped, usecov: d => usecov(d.v), covfor: async d => { const b = get(d.id); await dress(b, ph.e); render(true); book(b.id); toast('Couverture changée.'); },
-  covadd: async d => { const n = put(ph.e?.b || ph.hit, d.st); await dress(n, ph.e); render(true); book(n.id); toast(`Ajouté : ${ST[d.st]}`); },
+  cropped, usecov: d => usecov(d.v), covme: () => { ph.hit = ph.e.b; usecov('me'); }, covfor: async d => { const b = get(d.id); const ok = await dress(b, ph.e); render(true); book(b.id); if (ok) toast(ph?.e ? 'Couverture changée.' : 'Ta photo sert de couverture.'); },
+  covadd: async d => { const n = put(ph.e?.b || ph.hit, d.st); const ok = await dress(n, ph.e); render(true); book(n.id); if (ok) toast(`Ajouté : ${ST[d.st]}`); },
   covq: async () => { const q = $('#covq').value.trim(); if (!q) return; toast('Recherche…'); try { const [b] = await online(q); if (!b) return toast('Aucun livre trouvé.'); ph.hit = b; ph.l = await rank([...(b.cover ? [{ b, cover: b.cover }] : []), ...(await editions(b.t, b.a)).map(e => ({ b, ...e }))], ph, b.t + ' ' + b.a); results2(); } catch { toast('La recherche en ligne ne répond pas.'); } },
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
   view: d => { ui.view = d.v; render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
