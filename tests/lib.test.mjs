@@ -89,3 +89,8 @@ test('Pour toi : jamais un livre que j\'ai, quel que soit son titre d\'éditeur'
   for (const [t, a, c] of [['Le Messie de Dune', 'Frank Herbert', 'Dune'], ['La Chute d\'Hypérion', 'Dan Simmons', 'Hypérion'], ['Les Annales du Disque-monde : Mortimer', 'Terry Pratchett', 'Les Annales du Disque-monde : La Huitième Couleur'], ['La Route', 'Jack London', 'La Route'], ['Shining', 'Stephen King', 'Ça']]) assert.ok(!has(t, a, c), t);
   const mine = ['pal', 'lu', 'cours', 'wish'].map((st, i) => ({ t: ['Dune - Tome 1', 'Ubik (poche)', 'Hypérion - Les Cantos', 'Solaris : roman'][i], a: ['Frank Herbert', 'Philip K. Dick', 'Dan Simmons', 'Stanislas Lem'][i], st, id: 'x' + i, r: 5, g: ['sf', 'classique'] })), r = recommend(mine, CATALOG).map(c => c.t); assert.ok(r.length); for (const t of ['Dune', 'Ubik', 'Hypérion', 'Solaris']) assert.ok(!r.includes(t), t);
 });
+
+test('pays : tous, une fois, par ordre alphabétique', async () => {
+  const { COUNTRIES: C, country } = await import('../public/game.js'); assert.equal(C.length, 197); assert.equal(new Set(C).size, 197); assert.deepEqual(C, [...C].sort((a, b) => a.localeCompare(b, 'fr')));
+  for (const b of CATALOG) { const c = country(b.a); assert.ok(!c || C.includes(c), c); } assert.ok(C.indexOf('Égypte') < C.indexOf('Espagne') && C.indexOf('Égypte') > C.indexOf('Dominique'));
+});
