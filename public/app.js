@@ -1,6 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats, isFr } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import { demoStore, fireStore, online, editions, byIsbn, apple, plots, born } from './store.js';
@@ -262,9 +262,11 @@ async function dates() {
     }
   } finally { dating = false; }
 }
+// Un quiz commencé avant le tri des langues peut contenir un passage étranger : on le refait
+const foreign = q => { const s = q.q.match(/^(?:Quel (?:nom|lieu) manque ici|Quel mot manque dans l'histoire) \? (.+)/)?.[1] || (/passage|Que se passe-t-il dans ce livre|lequel est le bon/.test(q.q) ? q.ok : ''); return s && !isFr(s); };
 async function startQuiz(b) {
   const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
-  if (b?.qz?.qs.some(q => OLD.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
+  if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
   let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
   if (LIVE && far.length) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
   const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))); if (LIVE && far.length && !$('.load')) return;

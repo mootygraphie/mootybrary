@@ -129,3 +129,14 @@ test('prénom et nom inversés : le choix fait à la main gagne', async () => {
   assert.deepEqual(g(['Emilia Pardo Bazan'], [{ a: 'Emilia Pardo Bazan', nf: 'Pardo Bazan' }]), ['Pardo Bazan|Emilia']); assert.deepEqual(g([], [{ a: 'Cixin Liu', nf: 'Cixin' }]).length, 1);
   L.gather([], C); assert.deepEqual(L.parts({ a: 'Howard Phillips Lovecraft, Armel Gaulme' }), { f: 'Howard Phillips', l: 'Lovecraft', more: 'Armel Gaulme' }); assert.deepEqual(L.parts({ a: 'Homère' }), { f: '', l: 'Homère', more: '' });
 });
+
+test('quiz : jamais de texte étranger', async () => {
+  const { isFr } = await import('../public/lib.js'), { fromPlot } = await import('../public/plot.js'), G = await import('../public/game.js');
+  const no = ['Jason Dessen, ex meccanico quantistico, è un professore universitario di Fisica che vive a Chicago con la moglie Daniela e il figlio Charlie.', 'La vida de un hombre que lo tiene todo cambia en una noche, y su mujer no es su mujer.', 'A vida de um homem muda numa noite, e a sua mulher não é a sua mulher.', 'Om du fick chansen att byta liv, skulle du ta den?', 'The man on the train is not the one she knows.', 'Un uomo si sveglia in un mondo che non è il suo.', 'Ein Mann wacht in einer Welt auf, die nicht seine ist.', 'De man wordt wakker in een wereld die niet van hem is.'];
+  for (const s of no) assert.ok(!isFr(s), s);
+  for (const s of ['Quand Jason se réveille, il se trouve dans un monde qui n\'est pas le sien.', 'Il fuit la ville avec sa fille.', 'Don Alejandro de la Vega quitte la ferme et rejoint Los Angeles avec son fils.', 'Car dans ce petit coin d\'Amérique, c\'est le sort du monde qui se joue.']) assert.ok(isFr(s), s);
+  assert.deepEqual(fromPlot({ t: 'X', a: 'Y Zed' }, no), []);
+  const w = (t, a) => !!G.written({ t, a });
+  for (const t of ['Dark Matter', 'Upgrade', 'Famous', 'Rébellion : Wayward Pines, T2', 'Destruction : Wayward Pines, T3', 'Wayward Pines, tome 1 : Révélation', 'Wayward Pines - Tome 3 : Destruction']) assert.ok(w(t, 'Blake Crouch'), t);
+  assert.ok(w('The Hunger Games', 'Suzanne Collins')); assert.ok(w('The Hunger Games (Hunger Games, Book One)', 'Suzanne Collins')); assert.ok(!w('Dark Matter', 'Michelle Paver')); assert.ok(!w('Dune', 'Quelqu\'un Dautre'));
+});

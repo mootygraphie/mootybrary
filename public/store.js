@@ -1,6 +1,6 @@
 // Deux implémentations de la même interface : démo (ce navigateur) et Firebase.
 import { demo } from './data.js';
-import { norm, bare, firstYear } from './lib.js';
+import { norm, bare, firstYear, isFr } from './lib.js';
 const net = u => fetch(u, { signal: AbortSignal.timeout(7000) });
 const KEY = 'mootybrary2';
 const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('mootybrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('epub'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
@@ -103,7 +103,7 @@ export async function born(b) {
 export async function plots(b) {
   const q = b.t + ' ' + b.a, k = await conf(), get = async (u, f) => { try { const r = await net(u); return r.ok ? f(await r.json()) : []; } catch { return []; } };
   const g = q => k ? get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR&langRestrict=fr&q=${encodeURIComponent(q)}&key=${k}`, j => (j.items || []).map(({ volumeInfo: v }) => ({ t: v.title + (v.subtitle ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || '', isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier, d: v.description }))) : [];
-  return (await Promise.all([get(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=20&term=${encodeURIComponent(q)}`, j => (j.results || []).map(d => ({ t: d.trackName || '', a: d.artistName || '', d: d.description }))), g(q), b.isbn ? g('isbn:' + b.isbn) : []])).flat().filter(x => x.d);
+  return (await Promise.all([get(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=20&term=${encodeURIComponent(q)}`, j => (j.results || []).map(d => ({ t: d.trackName || '', a: d.artistName || '', d: d.description }))), g(q), b.isbn ? g('isbn:' + b.isbn) : []])).flat().filter(x => x.d && isFr(x.d.replace(/<[^>]+>/g, ' ')));
 }
 /** Même édition (ISBN) chez Google : souvent l'original de l'éditeur, 1500 px et plus */
 export async function byIsbn(isbn) { const k = await conf(); if (!k || !isbn) return null; try { const r = await net(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&country=FR&key=${k}`), v = r.ok && (await r.json()).items?.find(i => i.volumeInfo.imageLinks); return v ? `https://books.google.com/books/content?id=${v.id}&printsec=frontcover&img=1&zoom=3` : null; } catch { return null; } }

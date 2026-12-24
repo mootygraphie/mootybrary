@@ -189,3 +189,12 @@ export function stats(all, y, today) {
     bars: bars.map(b => ({ ...b, n: b.l.length })), genres: desc(tally(b => b.g)), authors: desc(tally(b => who(b.a))), decades: tally(b => b.y && Math.floor(b.y / 10) * 10).sort((a, b) => a[0] - b[0]).map(([k, n]) => [`Années ${k}`, n]),
     long: by(P, (a, b) => b.p - a.p), short: by(P, (a, b) => a.p - b.p), old: by(l.filter(b => b.y), (a, b) => a.y - b.y), best: by(rated, (a, b) => b.r - a.r || (b.elo || 0) - (a.elo || 0)), countries: f => new Set(l.map(f).filter(Boolean)).size };
 }
+
+// Français ou pas : mots propres à chaque langue. Les mots communs au français et à d'autres (« la », « un », « il », « de »…) ne prouvent rien.
+const FRW = new Set('le les des du une et est dans qui pour sur avec elle ils elles au aux ne pas ce cette ces sa ses leur leurs mais où sont ont été être plus comme par sans tout tous après depuis lorsque quand même deux alors jusqu nous vous je lui chez entre contre bien son ses fait'.split(' '));
+const XXW = new Set('di che è della del dello delle degli dei con per una uno gli nel nella alla allo sono suo sua suoi loro anche più quando ma ed lo el los las y por para como pero su sus muy más está este esta es al o os uma um não com do da dos das em no na ao mais seu e i the and of to is his her with that from was by it for in at he she they und der die das den dem ein eine ist nicht mit von zu auf im sich het een van voor niet zijn haar met dat och att det som är på av till ett han hon og af er på jest nie się w z do'.split(' ').filter(w => !FRW.has(w)));
+/** Vrai si le texte est en français, même court ; un nom ou un mot étranger isolé ne suffit pas à l'écarter */
+export function isFr(s) {
+  const W = String(s).toLowerCase().match(/\p{L}+/gu) || [], f = W.filter(w => FRW.has(w)).length, x = W.filter(w => XXW.has(w)).length + (/[¿¡ßłąęőåøãõìòñ]/i.test(s) ? 1 : 0) + (/[\u0370-\u05ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(s) ? 9 : 0);
+  return f > 0 && f > x * 2;
+}
