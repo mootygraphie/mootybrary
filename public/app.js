@@ -169,8 +169,8 @@ async function publicPage(sl) {
 
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return V[h] ? h : 'biblio'; };
-const ICONS = { orbite: 'Livre en orbite', etagere: 'L\'étagère', planete: 'La planète' }, TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
-const logo = () => `icons/${ICONS[meta.icon] ? meta.icon : 'orbite'}-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
+const ICONS = { givre: 'Livre givré', orbite: 'Livre en orbite', etagere: 'L\'étagère', planete: 'La planète' }, TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
+const logo = () => `icons/${ICONS[meta.ico] ? meta.ico : 'givre'}-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
 function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); }
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
@@ -501,7 +501,7 @@ const A = {
   reserve2: async d => { const by = $('#by').value.trim(); if (!by) return toast('Indique ton prénom.'); try { await S.reserve(ui.pub, d.id, by); toast('Réservé. Motus !'); } catch { toast('Quelqu\'un l\'a peut-être réservé juste avant.'); } publicPage(ui.pub); },
   resetres: async () => { try { await S.resetRes(meta.slug); toast('Réservations effacées.'); } catch { toast('Échec, réessaie.'); } }, resetdemo: () => S.reset(), login: () => S.login().catch(() => toast('Connexion annulée.')), logout: () => S.logout(),
   settings: () => show(`<div class="bd stack"><h1>Réglages</h1><h2>Couleur</h2><div class="cls">${Object.entries(TINTS).map(([k, [n, c]]) => `<button data-act="tint" data-v="${k}" aria-pressed="${hueOf() === k}"><i style="--v:${c}"></i>${n}</button>`).join('')}</div><h2>Icône de l'appli</h2><div class="icos">${Object.entries(ICONS).map(([k, n]) => `<button data-act="icon" data-v="${k}" aria-pressed="${logo().includes(k)}"><img src="icons/${k}-${hueOf()}.svg" alt="">${n}</button>`).join('')}</div><h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}<label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label><button class="btn alt" data-act="logout">Se déconnecter</button>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}</div>`, 'full'),
-  icon: d => { setMeta({ icon: d.v }); render(true); A.settings(); }, tint: d => { setMeta({ tint: d.v }); render(true); A.settings(); }, theme: d => { setMeta({ theme: d.v }); render(true); A.settings(); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
+  icon: d => { setMeta({ ico: d.v }); render(true); A.settings(); }, tint: d => { setMeta({ tint: d.v }); render(true); A.settings(); }, theme: d => { setMeta({ theme: d.v }); render(true); A.settings(); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'isbn') A.isbn(); if ($('.story') && /^Arrow(Left|Right)$/.test(e.key)) A.story({ v: e.key === 'ArrowLeft' ? -1 : 1 }); });
