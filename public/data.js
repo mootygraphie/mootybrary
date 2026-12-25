@@ -55,7 +55,7 @@ Millénium : Les Hommes qui n'aimaient pas les femmes|Stieg Larsson|2005|570|pol
 L'Étranger|Albert Camus|1942|190|classique,français,société
 Le Petit Prince|Antoine de Saint-Exupéry|1943|100|classique,français,voyage,émotion
 Kafka sur le rivage|Haruki Murakami|2002|640|réalité trouble,voyage,émotion
-Le Comte de Monte-Cristo|Alexandre Dumas|1846|1500|classique,français,aventure
+Le Comte de Monte-Cristo|Alexandre Dumas|1844|1500|classique,français,aventure
 Vingt mille lieues sous les mers|Jules Verne|1870|620|sf,aventure,français,classique`;
 import { COVERS } from './covers.js';
 export const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);

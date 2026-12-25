@@ -1,6 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats, isFr, epubText } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, heard, asks, stats, isFr, epubText } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import { incipit, excerpt } from './plot.js';
@@ -209,8 +209,8 @@ async function publicPage(sl) {
 
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return V[h] ? h : 'biblio'; };
-const ICONS = { givre: 'Livre givré', orbite: 'Livre en orbite', etagere: 'L\'étagère', planete: 'La planète' }, TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
-const logo = () => `icons/${ICONS[meta.ico] ? meta.ico : 'givre'}-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
+const TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
+const logo = () => `icons/givre-${hueOf()}.svg`, brand = () => `<a class="brand" href="#biblio"><img src="${logo()}" alt="">Mootybrary</a>`;
 function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); }
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
@@ -301,16 +301,17 @@ async function openings() {
   if (openings.on || !ready) return; openings.on = true;
   try { for (let b; (b = books.find(b => b.epub && b.inc == null && !openings.no?.has(b.id)));) { const id = b.id, had = novels.has(id), c = await novel(b); if (!had) novels.delete(id); b = get(id); if (!ready) return; if (!b) continue; if (!c.length) { (openings.no ||= new Set()).add(id); continue; } b.inc = incipit(c); save(b); keepPhrases(); await new Promise(r => setTimeout(r, 1500)); } } finally { openings.on = false; keepPhrases(); }
 }
-/** Remplace l'année de réédition par celle de la première parution (b.fy : 1 trouvée, -n essais ratés, b.ed l'ancienne). */
+/** Remplace l'année de réédition par celle de la première parution (b.fy : 1 trouvée, 2 corrigée à la main, -n essais ratés, b.ed l'ancienne, b.yv : vérifiée avec la naissance de l'auteur). */
 let dating = false;
 async function dates() {
   if (dating || !ready) return; dating = true; const tried = dates.tried ||= new Set(); let down = 0;
   try {
-    for (let b; (b = books.filter(b => !(b.fy > 0) && (b.fy || 0) > -4 && !tried.has(b.id)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
-      const id = b.id, r = G.crafted(b), c = CATALOG.find(c => c.id === b.id || r && norm(c.t) === norm(r.t)); let y = c?.y || sureYear(b), far = false;
-      if (!y) { if (!LIVE) { tried.add(id); continue; } far = true; try { y = await born(b); down = 0; } catch { if (++down > 5) return; await new Promise(r => setTimeout(r, (dates.gap || 2500) * down)); continue; } }
+    for (let b; (b = books.filter(b => (b.fy === 1 ? !b.yv : !(b.fy > 0) && (b.fy || 0) > -4) && !tried.has(b.id)).sort((x, y) => (x.fy > 0) - (y.fy > 0) || (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
+      const id = b.id, r = G.crafted(b), c = CATALOG.find(c => c.id === b.id || r && norm(c.t) === norm(r.t)); const known = sureYear(b) || c?.y; let y = known, n = null, was = [], far = false;
+      if (!y) { if (!LIVE) { tried.add(id); continue; } far = true; try { ({ y, n, was = [] } = await born(b)); down = 0; } catch { if (++down > 5) return; await new Promise(r => setTimeout(r, (dates.gap || 2500) * down)); continue; } }
       tried.add(id); b = get(id); if (!b || !ready) continue; const old = b.y;
-      if (y) { if (b.y && b.y < y) y = b.y; if (b.y && b.y !== y) b.ed = b.y; b.y = y; b.fy = 1; } else b.fy = (b.fy || 0) - 1;
+      if (b.fy === 2) continue; b.yv = 1; if (b.fy === 1) { const w = known || (y && b.ed && was.includes(b.y) ? settle(b.ed, y, n) : y && b.y < y ? settle(b.y, y, n) : !y && n && !possible(b.y, n) ? possible(b.ed, n) ? b.ed : null : b.y); if (w !== b.y) { b.y = w; if (!w) b.fy = -1; } }
+      else if (y) { y = known || settle(b.y, y, n); if (b.y && b.y !== y) b.ed = b.y; b.y = y; b.fy = 1; } else b.fy = (b.fy || 0) - 1;
       save(b); if (b.y !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (far) await new Promise(r => setTimeout(r, dates.gap || 2500));
     }
   } finally { dating = false; }
@@ -391,9 +392,9 @@ function fiche(b, neu) {
 document.addEventListener('submit', e => {
   if (e.target.id !== 'fiche') return; e.preventDefault(); const v = i => $('#e-' + i).value.trim(), num = i => +v(i) || null, l = neat(v('l').replace(/,/g, ' ').trim()), f = neat(v('f').replace(/,/g, ' ').trim()), more = $('#e-m') ? v('m') : '', o = { t: v('t'), a: [(f + ' ' + l).trim(), more].filter(Boolean).join(', '), nf: l, y: num('y'), p: num('p') }; if (!o.t || !l) return toast('Il faut un titre et un auteur.');
   const b = ui.neu || cur(), moved = b.y !== o.y && o.y; if (!b) return;
-  if (ui.neu) { const h = books.find(x => same(x, { ...b, ...o })); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...b, ...o, ...(moved ? { fy: 1 } : {}) }, v('s')); ui.neu = null; render(true); toast(`Ajouté : ${ST[n.st]}`); return book(n.id); }
+  if (ui.neu) { const h = books.find(x => same(x, { ...b, ...o })); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...b, ...o, ...(moved ? { fy: 2 } : {}) }, v('s')); ui.neu = null; render(true); toast(`Ajouté : ${ST[n.st]}`); return book(n.id); }
   const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qa; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
-  Object.assign(b, o); if (moved) b.fy = 1; upd(b); toast('Fiche enregistrée.'); setTimeout(forge, 300); setTimeout(dates, 600);
+  Object.assign(b, o); if (moved) b.fy = 2; upd(b); toast('Fiche enregistrée.'); setTimeout(forge, 300); setTimeout(dates, 600);
 });
 const resHtml = () => results.length ? results.map(hit).join('') : sq ? `<p>Aucun résultat${S.live ? '' : ' dans le petit catalogue de la démo. En ligne, la recherche couvrira des millions de livres'}.</p><button class="btn alt" data-act="mode" data-v="manual">L'ajouter à la main</button>` : `<div class="posters d4">${CATALOG.filter(c => c.col && !books.some(b => same(b, c))).slice(0, 12).map(b => `<button class="po" data-act="sugg" data-v="${esc(b.t)}" aria-label="${esc(b.t)}">${cv(b)}</button>`).join('')}</div>`;
 async function search(q) {
@@ -558,8 +559,8 @@ const A = {
   reserve: (d, el) => { el.parentElement.innerHTML = `<input id="by" aria-label="Ton prénom" placeholder="Ton prénom" maxlength="40"><button class="btn" data-act="reserve2" data-id="${esc(d.id)}">Réserver</button>`; $('#by').focus(); },
   reserve2: async d => { const by = $('#by').value.trim(); if (!by) return toast('Indique ton prénom.'); try { await S.reserve(ui.pub, d.id, by); toast('Réservé. Motus !'); } catch { toast('Quelqu\'un l\'a peut-être réservé juste avant.'); } publicPage(ui.pub); },
   resetres: async () => { try { await S.resetRes(meta.slug); toast('Réservations effacées.'); } catch { toast('Échec, réessaie.'); } }, resetdemo: () => S.reset(), login: () => S.login().catch(() => toast('Connexion annulée.')), logout: () => S.logout(),
-  settings: () => show(`<div class="bd stack"><h1>Réglages</h1><h2>Couleur</h2><div class="cls">${Object.entries(TINTS).map(([k, [n, c]]) => `<button data-act="tint" data-v="${k}" aria-pressed="${hueOf() === k}"><i style="--v:${c}"></i>${n}</button>`).join('')}</div><h2>Icône de l'appli</h2><div class="icos">${Object.entries(ICONS).map(([k, n]) => `<button data-act="icon" data-v="${k}" aria-pressed="${logo().includes(k)}"><img src="icons/${k}-${hueOf()}.svg" alt="">${n}</button>`).join('')}</div><h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}<label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label><button class="btn alt" data-act="intro">Voir l'écran d'ouverture</button><button class="btn alt" data-act="logout">Se déconnecter</button>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}</div>`, 'full'),
-  icon: d => { setMeta({ ico: d.v }); render(true); A.settings(); }, tint: d => { setMeta({ tint: d.v }); render(true); A.settings(); }, theme: d => { setMeta({ theme: d.v }); render(true); A.settings(); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
+  settings: () => show(`<div class="bd stack"><h1>Réglages</h1><h2>Couleur</h2><div class="cls">${Object.entries(TINTS).map(([k, [n, c]]) => `<button data-act="tint" data-v="${k}" aria-pressed="${hueOf() === k}"><i style="--v:${c}"></i>${n}</button>`).join('')}</div><h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}<label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label><button class="btn alt" data-act="intro">Voir l'écran d'ouverture</button><button class="btn alt" data-act="logout">Se déconnecter</button>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}</div>`, 'full'),
+  tint: d => { setMeta({ tint: d.v }); render(true); A.settings(); }, theme: d => { setMeta({ theme: d.v }); render(true); A.settings(); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'isbn') A.isbn(); if ($('.story') && /^Arrow(Left|Right)$/.test(e.key)) A.story({ v: e.key === 'ArrowLeft' ? -1 : 1 }); });

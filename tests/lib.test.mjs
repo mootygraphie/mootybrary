@@ -164,3 +164,13 @@ test('la série du quiz retombe à zéro après un jour manqué', () => {
   const m = { days: ['2026-12-30', '2026-12-31'], streak: 2 };
   assert.equal(G.streakNow(m, '2026-12-31'), 2); assert.equal(G.streakNow(m, '2027-01-01'), 2); assert.equal(G.streakNow(m, '2027-01-02'), 0); assert.equal(G.streakNow({}, '2027-01-02'), 0);
 });
+
+test('les années impossibles sont écartées', async () => {
+  const { firstYear, birthYear, settle, possible } = await import('../public/lib.js');
+  const doc = { first_publish_year: 1800, publish_year: [1800, 2008, 2010], edition_count: 143, author_name: ['Suzanne Collins'] };
+  assert.equal(firstYear([doc], 'Suzanne Collins', 1962), 2008); const { sureYear } = await import('../public/lib.js'); assert.equal(sureYear({ t: 'Hunger Games, Tome 2 : L\'embrasement', a: 'Suzanne Collins' }), 2009); assert.equal(sureYear({ t: 'Le Monde perdu', a: 'Michael Crichton' }), 1995); assert.equal(sureYear({ t: 'Le Monde perdu', a: 'Arthur Conan Doyle' }), 1912);
+  assert.equal(birthYear([{ name: 'Suzanne Collins', birth_date: '1934', work_count: 2 }, { name: 'Suzanne Collins', birth_date: '1962-08-10', work_count: 21 }], 'Collins Suzanne'), 1962);
+  assert.equal(birthYear([{ name: 'Alexandre Dumas fils', birth_date: '1824', work_count: 9999 }, { name: 'Alexandre Dumas', birth_date: '1802-07-24', work_count: 4525 }], 'Alexandre Dumas'), 1802);
+  assert.equal(settle(1800, 2008, 1962), 2008); assert.equal(settle(1800, 2008, null), 2008); assert.equal(settle(1900, 1912, 1859), 1912); assert.equal(settle(1843, 1844, 1802), 1843); assert.equal(settle(1995, 2001, null), 1995); assert.equal(settle(null, 1965, 1920), 1965);
+  assert.ok(!possible(2999)); assert.ok(possible(1818, 1797));
+});

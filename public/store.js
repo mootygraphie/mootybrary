@@ -1,6 +1,6 @@
 // Deux implémentations de la même interface : démo (ce navigateur) et Firebase.
 import { demo } from './data.js';
-import { norm, bare, firstYear, isFr } from './lib.js';
+import { norm, bare, firstYear, birthYear, possible, isFr } from './lib.js';
 const net = u => fetch(u, { signal: AbortSignal.timeout(7000) });
 const KEY = 'mootybrary2';
 const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('mootybrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('epub'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
@@ -74,7 +74,7 @@ export async function online(q, isbn) {
     const ask = async fr => { const r = await net(`https://www.googleapis.com/books/v1/volumes?maxResults=20&country=FR${fr ? '&langRestrict=fr' : ''}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}&key=${k}`); return r.ok ? (await r.json()).items || [] : null; };
     // Les éditions françaises d'abord ; les autres langues seulement pour compléter une liste courte.
     let items = await ask(!isbn); const isFr = i => i.volumeInfo.language === 'fr'; if (items && !isbn && items.filter(isFr).length < 6) { const more = await ask(false).catch(() => null) || []; items = [...items, ...more.filter(m => !items.some(i => i.id === m.id))]; }
-    if (items) { const l = items.sort((x, y) => isFr(y) - isFr(x)).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: +(v.publishedDate || '').slice(0, 4) || null, p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=3` : null, lg: v.language || null })); if (l.length) return l; }
+    if (items) { const l = items.sort((x, y) => isFr(y) - isFr(x)).map(({ id, volumeInfo: v }) => ({ id: 'g-' + id, t: v.title + (v.subtitle && v.title.length < 12 ? ' : ' + v.subtitle : ''), a: v.authors?.join(', ') || 'Auteur inconnu', y: (y => y > 1450 && (y % 100 || y > 1900) ? y : null)(+(v.publishedDate || '').slice(0, 4)), p: v.pageCount || null, g: genres(v.categories), isbn: isbn || v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || null, cover: v.imageLinks ? `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=3` : null, lg: v.language || null })); if (l.length) return l; }
   } catch { }
   const r = await net(`https://openlibrary.org/search.json?limit=20&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject,editions,editions.title,editions.language,editions.cover_i,editions.isbn${isbn ? '' : '&lang=fr'}&q=${encodeURIComponent(isbn ? 'isbn:' + isbn : q)}`);
   if (!r.ok) throw Error('réseau');
@@ -88,16 +88,23 @@ export async function apple(q) {
     return ((await r.json()).results || []).filter(d => d.artworkUrl100 && d.trackName).map(d => ({ id: 'ap-' + d.trackId, t: d.trackName.replace(/ - (Tome|Prix|Grand Prix|L'intégrale|Edition|Édition).*$/i, ''), a: d.artistName || 'Auteur inconnu', y: +(d.releaseDate || '').slice(0, 4) || null, g: genres(d.genres), cover: d.artworkUrl100.replace(/\/[^/]+$/, '/2000x3200bb.jpg'), isbn: d.artworkUrl100.match(/\/(97[89]\d{10})/)?.[1] || null, pub: 'Apple Livres' }));
   } catch { return []; }
 }
-/** Année de la toute première édition, pas de la réédition. null : introuvable. Lève une erreur si le réseau ne répond pas. */
+const births = new Map();
+async function birth(who) {
+  const k = norm(who); if (births.has(k)) return births.get(k);
+  const r = await net(`https://openlibrary.org/search/authors.json?limit=8&q=${encodeURIComponent(who)}`); if (!r.ok) throw Error('réseau');
+  const y = birthYear((await r.json()).docs, who); births.set(k, y); return y;
+}
+/** Année de la toute première édition (y) et naissance de l'auteur (n), pour écarter les dates impossibles. y null : introuvable. Lève une erreur si le réseau ne répond pas. */
 export async function born(b) {
-  const who = b.a.split(',')[0].trim(), last = norm(who).split(' ').pop();
+  const who = b.a.split(',')[0].trim(), last = norm(who).split(' ').pop(), n = await birth(who);
   for (const t of bare(b.t)) {
-    const r = await net(`https://openlibrary.org/search.json?limit=10&fields=title,author_name,first_publish_year,edition_count&q=${encodeURIComponent(t + ' ' + last)}`); if (!r.ok) throw Error('réseau');
-    const y = firstYear((await r.json()).docs, who); if (y) return y;
+    const r = await net(`https://openlibrary.org/search.json?limit=10&fields=title,author_name,first_publish_year,publish_year,edition_count&q=${encodeURIComponent(t + ' ' + last)}`); if (!r.ok) throw Error('réseau');
+    const docs = (await r.json()).docs, y = firstYear(docs, who, n, b.t), last0 = [...(docs || [])].filter(d => d.first_publish_year > 0).sort((x, y) => (y.edition_count || 0) - (x.edition_count || 0)); if (y) return { y, n, was: last0.map(d => d.first_publish_year) };
   }
-  const k = await conf(); if (!k) return null; // Sinon, la plus ancienne édition connue de Google
+  const k = await conf(); if (!k) return { y: null, n }; // Sinon, la plus ancienne édition connue de Google
   const r = await net(`https://www.googleapis.com/books/v1/volumes?maxResults=40&country=FR&q=${encodeURIComponent(`intitle:"${bare(b.t)[0]}" inauthor:"${last}"`)}&key=${k}`); if (!r.ok) throw Error('réseau');
-  const Y = ((await r.json()).items || []).filter(({ volumeInfo: v }) => bare(v.title).includes(bare(b.t)[0])).map(({ volumeInfo: v }) => +(v.publishedDate || '').slice(0, 4)).filter(y => y > 1450); return Y.length ? Math.min(...Y) : null;
+  const Y = ((await r.json()).items || []).filter(({ volumeInfo: v }) => bare(v.title).includes(bare(b.t)[0])).map(({ volumeInfo: v }) => +(v.publishedDate || '').slice(0, 4)).filter(y => y > 1450 && y % 100 && possible(y, n)).sort((x, y) => x - y);
+  while (Y.length > 1 && Y[1] - Y[0] > 60) Y.shift(); return { y: Y[0] || null, n };
 }
 /** Thèmes d'un livre selon les bibliothèques (Open Library, en anglais), pour choisir sa relique */
 export async function themes(b) {
