@@ -262,7 +262,7 @@ body:not(.pub) :is(.v-jouer,.v-stats)>section:not(.full){grid-column:2;margin-in
 :root :is(.pad,.bd,.ttl) .chips,:root .reel{margin-inline:calc(-1*var(--g));padding-inline:var(--g);scroll-padding:var(--g)}:root .trio{margin-inline:var(--g)}
 :root .switch{width:fit-content;max-width:calc(100% - 24px);margin-inline:auto}:root .switch .sq{margin-left:4px}
 :root .wall,:root .aus{padding-inline:max(16px,calc(var(--g) - 8px))}
-:root #nav{width:min(352px,calc(100% - 24px));grid-template-columns:1fr 1fr 58px 1fr 1fr}
+:root #nav{width:min(456px,calc(100% - 24px))}
 :root .bd>.btn,:root .bd .card>.btn,:root .end .btn,:root .pad>.btn{width:fit-content;min-width:190px;margin-inline:auto;justify-self:center}
 :root .ans{width:min(100%,300px);margin-inline:auto}:root .seg4{width:min(100%,320px);margin-inline:auto}
 :root .podium{max-width:none}:root .pod{width:88%}
