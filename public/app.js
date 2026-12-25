@@ -97,7 +97,7 @@ function shelf(l) {
   l.forEach((b, i) => {
     const h = Math.max(146 + hash(b.t) % 40, Math.min(214, 50 + b.t.length * 5.6 | 0)), id = `data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}"`;
     if (b.r === 5 && faces * 5 <= i) { faces++; push(`<button class="face" ${id}>${cv(b)}</button>`, 104 * Z); }
-    else { const t = Math.round(Math.max(27, Math.min(54, 20 + (b.p || 300) / 21))); push(`<button class="sp m${hash(b.t) % 4}${b.st === 'pal' ? ' todo' : ''}${hash(b.id) % 9 === 0 ? ' lean' : ''}" ${id} style="${cyc('43025142031', si++)};width:${Math.round(t * Z)}px;height:${Math.round(h * Z)}px;--fs:${(Z * Math.max(10, Math.min(t * .62, (h - 46) / (b.t.length * .54)))).toFixed(1)}px"><b>${esc(b.t)}</b></button>`, Math.round(t * Z) + (hash(b.id) % 9 === 0 ? 20 * Z : 0)); }
+    else { const t = Math.round(Math.max(27, Math.min(54, 20 + (b.p || 300) / 21))); push(`<button class="sp m${hash(b.t) % 4}${b.st === 'pal' ? ' todo' : ''}${hash(b.id) % 9 === 0 ? ' lean' : ''}" ${id} style="${cyc('43025142031', si++)};width:${Math.round(t * Z)}px;height:${Math.round(h * Z)}px;--fs:${(Z * Math.max(10, Math.min(t * .62, 17, (h - 46) / (b.t.length * .54)))).toFixed(1)}px"><b>${esc(b.t)}</b></button>`, Math.round(t * Z) + (hash(b.id) % 9 === 0 ? 20 * Z : 0)); }
     if (i % 6 === 3 && won[k] && w + 56 * Z <= W) { const r = won[k++]; push(`<button class="onsh" data-act="relic" data-id="${esc(r.id)}" aria-label="Relique : ${esc(G.relic(r).n)}">${G.medal(G.relic(r), r.medal)}</button>`, 56 * Z); }
   });
   return `<div class="case">${rows.map(r => `<div class="board">${r.join('')}</div>`).join('')}</div>`;
@@ -158,7 +158,7 @@ const V = {
 /** Deux lignes entières, la troisième à moitié : on voit qu'il y a une suite à faire défiler */
 function fitTray(top) {
   const a = $('.tray .album'); if (!a) return; if (top == null) top = a.scrollTop; a.style.maxHeight = ''; a.classList.remove('more'); const l = [...a.children], t0 = l[0].offsetTop, rows = [...new Set(l.map(e => e.offsetTop))];
-  if (rows.length > 2) { a.classList.add('more'); a.style.maxHeight = rows[2] - t0 + l[0].offsetWidth * .56 + 8 + 'px'; a.scrollTop = top || 0; fadeTray(a); }
+  if (rows.length > 2) { a.classList.add('more'); a.style.maxHeight = rows[2] - t0 + l[0].querySelector('.rel').offsetWidth * .56 + 8 + 'px'; a.scrollTop = top || 0; fadeTray(a); }
 }
 const fadeTray = a => { a.classList.toggle('tr-haut', a.scrollTop > 4); a.classList.toggle('tr-fin', a.scrollTop + a.clientHeight > a.scrollHeight - 6); };
 document.addEventListener('scroll', e => { if (e.target.matches?.('.tray .album')) fadeTray(e.target); }, { capture: true, passive: true }); document.fonts?.ready.then(() => fitTray()); addEventListener('resize', () => fitTray());

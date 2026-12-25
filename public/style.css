@@ -231,3 +231,39 @@ body:not(.pub) :is(.v-jouer,.v-stats)>section:not(.full){grid-column:2;margin-in
 .dmid{margin:20px 0}.dmid.fin{align-items:flex-end}.dmid strong{font:300 27px/1.15 var(--ft);letter-spacing:-.02em}.dbig{font:200 104px/.9 var(--fn);letter-spacing:-.06em}.dbig small{font:300 32px/1 var(--fn);letter-spacing:0;opacity:.8;margin-left:6px}
 .dbar{display:grid;gap:5px;flex:0 0 88px}.dbar i{height:13px;border-radius:99px;background:#22104a26}.dbar .ok{background:var(--dv)}.dbar .ko{background:repeating-linear-gradient(-45deg,#22104a55 0 3px,#0000 3px 6px)}
 .dgo{display:inline-grid;place-items:center;min-height:50px;padding:0 26px;border-radius:99px;background:var(--dv);color:#fff;font-weight:500;font-size:17px}.dclk{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--dv);color:#fff;border-radius:18px;padding:13px 16px;font-size:15px;white-space:nowrap}.dclk b{font:300 19px/1.2 var(--fn);font-variant-numeric:tabular-nums}.dclk small{font:400 14px var(--fb);margin:0 5px 0 1px}.dclk small:last-child{margin-right:0}@media(max-width:375px){.daily{padding:20px 16px}.dclk{padding:13px 12px;font-size:14px}.dclk b{font-size:17px}.dclk small{font-size:13px;margin-right:3px}.dbar{flex-basis:64px}.dmid strong{font-size:24px}}
+
+/* Mesures sur téléphone : des tailles plus fines, plus d'air autour */
+@media(max-width:759px),(max-height:499px){
+:root #tools{padding:10px 16px 8px 20px}:root .brand{font-size:17px;gap:10px}:root .brand img{width:30px;height:30px;border-radius:9px}
+:root .ttl{padding:8px 22px 26px}:root .ttl h1{font-size:25px}:root .ttl p{margin-top:7px;font-size:15px}:root #app h2:not(.ctr){font-size:15px}:root #app>section:not(.hm,.gate){margin-top:36px}:root #app>section>h2{margin-bottom:14px}
+:root .btn{min-height:46px}
+:root #nav{padding:5px 6px;grid-template-columns:1fr 1fr 64px 1fr 1fr}:root #nav a{min-height:48px;gap:3px}:root #nav a .ic{width:20px;height:20px}:root #nav button{width:46px;height:46px}
+:root .now{padding:8px 22px 28px;gap:22px}:root .now>strong{font-size:27px!important;line-height:1.2}:root .nw{grid-template-columns:118px 1fr;gap:20px}:root .nw .cv{width:118px}:root .ni{gap:9px;font-size:14px}:root .ni b{font-size:32px}:root .ni small{font-size:15px}
+:root .reel{gap:14px}:root .reel>button{flex-basis:96px;gap:9px}:root .trio p{padding:13px 6px 12px 18px}:root .trio b{font-size:19px}
+:root .tile:not(.wide){height:236px;padding:22px 12px 14px;gap:13px}:root .tile:not(.wide) .nat{height:162px}:root .wide{height:244px;grid-template-columns:1fr 120px;gap:22px}:root .wide:not(.flip){grid-template-columns:120px 1fr}:root .wide .cv{width:120px}:root .wt{font-size:14px;gap:9px}:root .wt strong{font-size:18px}
+:root .au{height:204px;padding:16px;border-radius:24px}:root .au strong{font-size:16px}:root .au small{font-size:13px;min-height:19px}:root .au em{margin-top:5px}:root .fan{left:16px;top:104px}:root .fan>i{width:72px}:root .fan>i:nth-child(2){left:36px}:root .fan>i:nth-child(3){left:72px}
+:root .act{min-height:168px;padding:17px;border-radius:24px}:root .act .mot{width:44px;height:44px;margin-left:-4px}:root .act strong{font-size:16px}:root .act span{margin-top:6px}:root .long{min-height:116px;padding-right:140px}:root .act .trip{top:20px;width:112px}:root .trip i{width:62px}
+:root .n{font-size:20px}:root .card{padding:18px;font-size:15px}
+:root .lvl{gap:16px;padding:6px 22px 24px}:root .ring{width:66px;height:66px}:root .ring b{font-size:22px}:root .lvl h1{font-size:19px}:root .lvl p{margin-top:5px;font-size:14px}
+:root .daily{padding:16px 18px;border-radius:24px}.dtop{min-height:32px}.dtop>b{font-size:15px}.dser{font-size:14px;padding:4px 11px 4px 8px;gap:6px}.dser svg{width:14px;height:17px}.dmid{margin:12px 0 14px}.dmid strong{font-size:20px}.dbig{font-size:62px}.dbig small{font-size:20px;margin-left:5px}.dbar{flex-basis:68px;gap:4px}.dbar i{height:8px}.dgo{min-height:44px;padding:0 22px;font-size:15px}.dclk{border-radius:14px;padding:9px 14px;font-size:14px}.dclk b{font-size:15px}.dclk small{font-size:13px;margin-right:4px}
+:root .step{font-size:14px;border-radius:10px 10px 0 0}:root .step strong{font-size:33px}:root .mt3 .step{height:116px}:root .mt2 .step{height:92px}:root .mt1 .step{height:76px}:root .mt1 .step strong{font-size:28px}:root .pod{width:min(100%,330px);margin:auto}:root .pod .rel{width:64%}:root .tray{padding:18px 14px 20px;border-top-width:3px;border-radius:22px}:root .album{gap:16px 8px}:root .album .rel{width:74%}:root .album button{gap:6px}
+:root .wins{gap:20px 14px}:root .wins .rel{width:36px}:root .late strong{font-size:15px}:root .late button>b{font-size:20px}
+:root .trs{gap:18px 8px}:root .tm:not(.xl){width:62px}:root .tm:not(.xl) b{font-size:23px}:root .defis li{min-height:50px;font-size:15px}
+:root .big3{gap:20px;margin-top:14px}:root .big3 b{font-size:25px}:root .ttl .chips{margin-top:16px}:root .quad p{padding:13px 16px}:root .quad b{font-size:21px}:root .hb{gap:12px}:root .hb i{height:6px}:root .recs strong{font-size:15px}
+:root .bh{height:336px}:root .bh::before{bottom:84px}:root .cover3{width:172px}:root .chg{right:calc(50% - 106px);width:44px;height:44px}:root .bh+.bd{padding-top:28px}:root .bt h1{font-size:22px}:root .prog{font-size:17px}:root .prog b{font-size:44px}:root .ah{padding:64px 22px 26px}:root .ah h1{font-size:25px}
+:root .qc{width:104px;margin-top:18px}:root .qz h1{font-size:20px}:root .ans button{min-height:52px;padding:11px 18px;font-size:15px}:root .score{font-size:82px}:root .score small{font-size:25px}:root .reveal:not(.shut){width:164px}
+}
+@media(max-width:345px){:root .dclk{flex-wrap:wrap;gap:2px 8px}:root .brand{font-size:15px;gap:7px}:root .brand img{flex:none;width:26px;height:26px}:root #tools{padding-inline:14px}}
+@media(min-width:760px) and (min-height:500px){.dbig{font-size:80px}.dbig small{font-size:26px}.dbar i{height:10px}.podium{max-width:460px}.pod .rel{width:70%}.mt3 .step{height:134px}.mt2 .step{height:106px}.mt1 .step{height:86px}.step strong{font-size:38px}.mt1 .step strong{font-size:33px}.tray .album .rel{width:82%}}
+/* Une colonne centrée, plus étroite que l'écran ; les commandes ne prennent que la place utile */
+@media(max-width:759px),(max-height:499px){
+:root{--g:max(22px,calc(min(100vw,480px)/2 - 168px))}
+:root #tools{padding-inline:var(--g)}:root .pad,:root .bd,:root .ttl,:root .lvl,:root .now,:root .qz,:root .end,:root .ah{padding-inline:var(--g)}
+:root :is(.pad,.bd,.ttl) .chips,:root .reel{margin-inline:calc(-1*var(--g));padding-inline:var(--g);scroll-padding:var(--g)}:root .trio{margin-inline:var(--g)}
+:root .switch{width:fit-content;max-width:calc(100% - 24px);margin-inline:auto}:root .switch .sq{margin-left:4px}
+:root .wall,:root .aus{padding-inline:max(16px,calc(var(--g) - 8px))}
+:root #nav{width:min(352px,calc(100% - 24px));grid-template-columns:1fr 1fr 58px 1fr 1fr}
+:root .bd>.btn,:root .bd .card>.btn,:root .end .btn,:root .pad>.btn{width:fit-content;min-width:190px;margin-inline:auto;justify-self:center}
+:root .ans{width:min(100%,300px);margin-inline:auto}:root .seg4{width:min(100%,320px);margin-inline:auto}
+:root .podium{max-width:none}:root .pod{width:88%}
+}
