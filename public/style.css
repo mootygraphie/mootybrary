@@ -334,3 +334,4 @@ body:not(.pub) :is(.v-jouer)>section:not(.full){grid-column:2;margin-inline:0 14
 .sum{display:grid;gap:10px;justify-items:start}.sum>*{max-width:100%}.sum h2{width:100%;align-items:center}.sum h2 .lk{font-size:14px;font-weight:400}.sum :is(textarea,.btn){width:100%}.sum textarea{min-height:200px}.blurb{white-space:pre-line;line-height:1.6;overflow-wrap:anywhere}.blurb.cut{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}#ocrs:empty{display:none}#ocrs{width:100%}
 @media(min-width:760px) and (min-height:500px){body:not(.pub) .v-pal>.lib.large{grid-column:2/4;grid-row:2;margin-right:0;--g:0px}body:not(.pub) .v-pal>.lib.large~section{grid-column:2;grid-row:3;margin:44px 28px 0 0}body:not(.pub) .v-pal>.lib.large~section:last-child{grid-column:3;margin:44px 0 0 28px}}
 @media(max-width:345px){:root .au strong{font-size:14px!important}}
+.chc{width:fit-content;margin:0 auto}.chc+form{margin-top:4px}
