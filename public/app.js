@@ -12,7 +12,7 @@ let S, books = [], meta = { no: [] }, ready = false, guests = null; // guests : 
 const VIEW = 'mootyview', kept = (() => { try { return localStorage.getItem(VIEW); } catch { } })(); // l'affichage choisi reste après un rechargement
 const VUES = ['vitrine', 'accordeon', 'mosaique', 'carrousel', 'journal', 'auteurs'], first = { couv: 'mosaique' }[kept] || kept;
 const PILES = ['pile', 'mosaique', 'carrousel', 'auteurs'], PILE = 'mootypal', heap = (() => { try { return localStorage.getItem(PILE); } catch { } })();
-const ui = { pile: PILES.includes(heap) ? heap : 'pile', view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
+const ui = { rows: 2, pile: PILES.includes(heap) ? heap : 'pile', view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => iso(new Date());
 const fr = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const days = s => Math.max(0, Math.round((Date.now() - new Date(s + 'T12:00')) / 864e5));
@@ -131,7 +131,7 @@ function holes(l, big, C) {
   let n = 0; for (let y = 0; y < g.length; y++) for (let x = 0; x < C; x++) n += free(y, x); return n;
 }
 function mosaic(all, max) {
-  const C = desk.matches ? 8 : 4; let l = all; if (inPal()) { l = [...l].sort((x, y) => since(y) - since(x)); let best = new Set(), low = Infinity; for (let n = Math.min(l.length, Math.ceil(l.length / 7) + 3); n >= 0; n--) { const s = new Set(l.slice(0, n)), h = holes(l, s, C) * 9 + Math.abs(n - Math.ceil(l.length / 7)); if (h < low) { low = h; best = s; } } return wallOf(l, best, C); } // PAL : d'abord et en grand, ceux qui attendent depuis le plus longtemps
+  const C = desk.matches ? 8 : 4; let l = all; if (inPal()) return palWall([...l].sort((x, y) => since(y) - since(x)), C); // PAL : d'abord et en grand, ceux qui attendent depuis le plus longtemps
   if (max && all.length + 3 * Math.min(all.filter(b => b.r === 5).length, Math.ceil(all.length / 4)) > C * max) for (let n = Math.ceil(C * max / 7); n >= 0; n--) { // aperçu : on remplit pile le nombre de lignes demandé
     l = all.slice(0, C * max - 3 * n); const five = l.filter(b => b.r === 5).slice(0, n); if (l.length + 3 * n === C * max && five.length === n && !holes(l, new Set(five), C)) return wallOf(l, new Set(five), C);
   }
@@ -139,6 +139,17 @@ function mosaic(all, max) {
   let best = new Set(), low = Infinity; const tries = [...Array.from({ length: Math.min(cap, 12) + 1 }, (_, i) => cap - i), cap + 1, cap + 2, cap + 3].filter(n => n <= by.length);
   for (const n of tries) { const s = new Set(by.slice(0, n)), h = holes(l, s, C); if (h < low) { low = h; best = s; } if (!h) break; }
   return wallOf(l, best, C);
+}
+/** PAL en mosaïque : des bandes de deux lignes pleines, pour en ajouter sans déplacer les livres déjà affichés */
+function palWall(l, C) {
+  const k = C / 4, out = [], big = new Set();
+  for (let i = 0; i < l.length; i += 5 * k) {
+    const s = l.slice(i, i + 5 * k); let n = 0, low = Infinity;
+    for (let j = Math.min(k, s.length); j >= 0; j--) { const h = holes(s, new Set(s.slice(0, j)), C); if (h < low) { low = h; n = j; } }
+    const top = s.slice(0, n), rest = s.slice(n), at = i / (5 * k) % 2 ? 2 * n : 0; // les grands passent de gauche à droite, une bande sur deux
+    top.forEach(b => big.add(b)); out.push(...rest.slice(0, at), ...top, ...rest.slice(at));
+  }
+  return wallOf(out, big, C);
 }
 const wallOf = (l, big, C) => `<div class="bi bi-m" style="--n:${C}">${l.map(b => bk(b, `${cv(b)}${big.has(b) ? inPal() ? `<em>${since(b)} j</em>` : b.r === 5 ? '<em>5 ★</em>' : '' : ''}${seal(b)}`, big.has(b) ? 'big' : '')).join('')}</div>`;
 const carousel = l => `<div class="bi-c"><div class="rail" tabindex="0" aria-label="Livres, à faire glisser">${l.map(b => bk(b, cv(b) + seal(b), '', 'spin')).join('')}</div><div id="car"></div></div>`;
@@ -176,15 +187,22 @@ const draw = (l, max, view = ui.view) => { shownBooks = l; return { vitrine, acc
 const preview = () => draw(ui.view === 'auteurs' ? books.filter(b => b.st !== 'wish') : lus(), 5);
 const hue = b => { const [h, s, l] = flat(b); return s < 30 ? 400 + l : h; };
 
-/** La PAL, réduite à ce qui est cherché : tous les mots, dans n'importe quel ordre, sans accents */
-const heapList = () => { const q = norm(ui.pq || '').split(' ').filter(Boolean), l = of('pal').filter(b => { const s = norm(b.t + ' ' + b.a + ' ' + who(b.a)); return q.every(w => s.includes(w)); }); return !l.length ? `<div class="pad">${none('Aucun livre de ta PAL ne correspond.')}</div>` : ui.pile === 'pile' ? pile(l) : draw(l, undefined, ui.pile); };
+/** La PAL, deux lignes à la fois. Une recherche porte sur toute la pile et montre tout ce qu'elle trouve : tous les mots, dans n'importe quel ordre, sans accents */
+const PAS = 2;
+function heapList() {
+  const q = norm(ui.pq || '').split(' ').filter(Boolean), v = ui.pile, all = of('pal').filter(b => { const s = norm(b.t + ' ' + b.a + ' ' + who(b.a)); return q.every(w => s.includes(w)); });
+  if (!all.length) return `<div class="pad">${none('Aucun livre de ta PAL ne correspond.')}</div>`;
+  const line = { pile: 1, mosaique: desk.matches ? 5 : 2.5, auteurs: desk.matches ? Math.floor((wide() - 18) / 214) : 2 }[v], n = q.length || !line ? Infinity : ui.rows * line; // le carrousel tient déjà sur une ligne
+  const total = v === 'auteurs' ? groups(all).length : all.length, l = v === 'mosaique' ? all.sort((x, y) => since(y) - since(x)).slice(0, n) : v === 'pile' ? all.slice(0, n) : all;
+  return `${v === 'pile' ? pile(l) : v === 'auteurs' ? `<div class="aus">${authors(l, n)}</div>` : draw(l, undefined, v)}${total > n ? `<button class="btn all" data-act="more">Voir plus <span>${pl(total - n, v === 'auteurs' ? 'auteur' : 'livre')}</span></button>` : ''}`;
+}
 const pile = l => `<div class="tower">${l.map((b, i) => { return `<button class="ly m${hash(b.t) % 4}" data-act="open" data-id="${esc(b.id)}" style="${cyc('0431524', i)};width:${64 + hash(b.id) % 25}%;height:${Math.round(34 + Math.min(1000, b.p || 300) / 26)}px;--x:${hash(b.t) % 9 - 4}%"><b>${esc(b.t)}</b><i>${b.added || b.date ? days(b.added || b.date) + ' j' : ''}</i></button>`; }).join('')}<div class="floor"></div></div>`;
 const DEMO = () => S.live ? '' : '<p class="mut" style="margin-top:16px">Livres, notes et reliques d\'exemple. Ce que tu modifies reste dans ce navigateur.</p>';
 const SHOW = [['vitrine', 'Vitrine', 'M3 20h18M5 20V9h5v11M14 20V5h5v15'], ['accordeon', 'Accordéon', 'M4 4v16M8 4v16M12 4h8v16h-8z'], ['mosaique', 'Mosaïque', 'M4 4h9v9H4zM16 4h4v4h-4zM16 11h4v4h-4zM4 16h4v4H4zM11 16h9v4h-9z'], ['carrousel', 'Carrousel', 'M8 4h8v16H8zM4 7v10M20 7v10'], ['journal', 'Journal', 'M6 4v16M10 5h10v5H10zM10 14h10v5H10z'], ['auteurs', 'Auteurs', '']];
 const HEAP = [['pile', 'PAL', 'M3 16h18v4H3zM5 11h15v4H5zM3 6h16v4H3z'], ...['mosaique', 'carrousel', 'auteurs'].map(k => SHOW.find(x => x[0] === k))];
 const bar = (L, on, act) => `<div class="switch${L.length < 6 ? ' few' : ''}" role="group" aria-label="Affichage">${L.map(([v, t, d]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>`;
 /** Change d'affichage ; si la barre est collée en haut, la nouvelle vue s'ouvre à son début */
-function swap(k, key, v) { ui[k] = v; try { localStorage.setItem(key, v); } catch { } const top = () => parseFloat(getComputedStyle($('.switch')).top), up = $('.switch')?.getBoundingClientRect().top <= top() + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - top()); }
+function swap(k, key, v) { ui[k] = v; ui.rows = PAS; try { localStorage.setItem(key, v); } catch { } const top = () => parseFloat(getComputedStyle($('.switch')).top), up = $('.switch')?.getBoundingClientRect().top <= top() + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - top()); }
 const V = {
   accueil() {
     if (!of('lu').length && !of('cours').length) return `<section class="hm hello"><div class="gc">${CATALOG.filter(c => c.v).slice(0, 9).map(cv).join('')}</div><h1>Bienvenue${meta.name && meta.name !== 'Moi' ? ' ' + esc(meta.name) : ''}</h1><p>L'étagère est à toi. Commence par le dernier livre que tu as aimé. Trois ou quatre notes suffisent pour lancer les recommandations et les quiz.</p>${addBtn('Ajouter mon premier livre')}<button class="btn alt" data-act="add" data-v="kindle">Importer depuis mon Kindle</button><button class="lk" data-act="aide">Comment ça marche ?</button></section>`;
@@ -202,10 +220,11 @@ const V = {
   pal() {
     const l = of('pal'), d = diet(books), n = recommend(books, [...CATALOG, ...ui.found], meta.no).length;
     return `<header class="ttl"><h1>Pile à lire</h1><p>${l.length ? `${pl(l.length, 'livre')}, ${l.reduce((n, b) => n + (b.p || 0), 0).toLocaleString('fr-FR')} pages` : 'Rien en attente'}</p></header>
-    ${l.length ? `<section class="lib${ui.pile === 'pile' ? '' : ' large'}">${bar(HEAP, ui.pile, 'pile')}<div class="pq">${I.find}<input id="pq" type="search" placeholder="Chercher dans ma PAL" aria-label="Chercher dans ma PAL, par titre ou auteur" value="${esc(ui.pq || '')}" autocomplete="off" enterkeyhint="search"></div><div id="list">${heapList()}</div></section>` : `<div class="pad">${none('Remplis la pile avec les recommandations ou une recherche.', addBtn())}</div>`}
+    ${l.length ? '' : `<div class="pad">${none('Remplis la pile avec les recommandations ou une recherche.', addBtn())}</div>`}
     <section class="pad acts2">${l.length ? `<button class="act" data-act="oracle" style="${tone(0)}">${M.oracle}<strong>L'oracle</strong><span>Une envie, un temps de lecture, il choisit</span></button><button class="act" data-act="blind" style="${tone(3)}">${M.blind}<strong>À l'aveugle</strong><span>Trois indices, un paquet à ouvrir</span></button>` : ''}
-    ${n ? `<button class="act long" data-act="deck" style="${tone(1)}"><strong>Pour toi</strong><span>${pl(n, 'livre')} choisis d'après tes notes</span><span class="trip">${recommend(books, [...CATALOG, ...ui.found], meta.no).slice(0, 3).map(b => `<i>${cv(b)}</i>`).join('')}</span></button>` : ''}</section><section class="pad">
-    <div class="card stack"><h2>Régime PAL</h2><div class="gauge"><i style="width:${Math.min(100, (d.months ?? 0) / 18 * 100)}%"></i></div><p><b class="n">${d.months ?? '?'} mois</b> pour tout lire à ton rythme (${pl(d.read, 'livre')} en un an).</p><p>${d.months == null ? 'Termine un livre pour lancer le calcul.' : d.months > 9 ? 'Stop aux achats : finis-en deux avant le prochain.' : `Tu peux encore en acheter ${Math.max(1, Math.floor((9 - d.months) * d.read / 12))} sans dépasser neuf mois d'attente.`}</p></div></section>`;
+    ${n ? `<button class="act long" data-act="deck" style="${tone(1)}"><strong>Pour toi</strong><span>${pl(n, 'livre')} choisis d'après tes notes</span><span class="trip">${recommend(books, [...CATALOG, ...ui.found], meta.no).slice(0, 3).map(b => `<i>${cv(b)}</i>`).join('')}</span></button>` : ''}</section>
+    <section class="pad diet"><div class="card stack"><h2>Régime PAL</h2><div class="gauge"><i style="width:${Math.min(100, (d.months ?? 0) / 18 * 100)}%"></i></div><p><b class="n">${d.months ?? '?'} mois</b> pour tout lire à ton rythme (${pl(d.read, 'livre')} en un an).</p><p>${d.months == null ? 'Termine un livre pour lancer le calcul.' : d.months > 9 ? 'Stop aux achats : finis-en deux avant le prochain.' : `Tu peux encore en acheter ${Math.max(1, Math.floor((9 - d.months) * d.read / 12))} sans dépasser neuf mois d'attente.`}</p></div></section>
+    ${l.length ? `<section class="lib${ui.seek ? ' palq' : ''}">${bar(HEAP, ui.pile, 'pile')}<div class="pq">${I.find}<input id="pq" type="search" placeholder="Chercher dans ma PAL" aria-label="Chercher dans ma PAL, par titre ou auteur" value="${esc(ui.pq || '')}" autocomplete="off" enterkeyhint="search"></div><div id="list">${heapList()}</div></section>` : ''}`;
   },
   jouer() {
     const L = G.level(books, meta), lu = lus(), done = (meta.days || []).at(-1) === today(), D = G.defis(books, meta), T = G.trophies(books, meta);
@@ -691,7 +710,7 @@ const A = {
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
   spine: (d, el) => { if (el.classList.contains('on')) return book(d.id); const o = el.parentElement.querySelector('.on'); if (o) { o.classList.remove('on'); ui.open.delete(o.dataset.id); } el.classList.add('on'); ui.open.add(d.id); },
   spin: (d, el) => { if (ui.at === d.id) return book(d.id); el.parentElement.scrollTo({ left: [...el.parentElement.children].indexOf(el) * STEP, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  view: d => swap('view', VIEW, d.v), pile: d => swap('pile', PILE, d.v), find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
+  view: d => swap('view', VIEW, d.v), pile: d => swap('pile', PILE, d.v), more: () => { const n = $('#list').querySelectorAll('[data-id],.au').length; ui.rows += PAS; $('#list').innerHTML = heapList(); $('#list').querySelectorAll('[data-id],.au')[n]?.focus({ preventScroll: true }); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
   oracle: () => { ui.pick = null; oracle(); }, mood: d => { ui.mood = d.v; ui.pick = null; oracle(); }, draw: () => { const b = drawFrom(); oracle(); if (!b) return; const c = $('.cards3'); c.classList.add('mix'); setTimeout(() => $('.cards3') && oracle(b), 900); }, blind,
   tear: (d, el) => { el.classList.add('torn'); const b = get(d.id); $('#bl').innerHTML = `<strong>${esc(b.t)}</strong><br>${esc(b.a)}<br><button class="btn" data-act="start" data-id="${esc(b.id)}" style="margin-top:12px">Je commence</button>`; }, deck: () => deck(true), sw: d => sw(d.v),
   start: d => { const b = get(d.id); b.st = 'cours'; b.added ||= b.date; b.page = 0; delete b.pc; b.date = today(); save(b); sheet.close(); location.hash = 'accueil'; render(); toast('Bonne lecture !'); },
@@ -725,6 +744,8 @@ const A = {
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'isbn') A.isbn(); if ($('.story') && /^Arrow(Left|Right)$/.test(e.key)) A.story({ v: e.key === 'ArrowLeft' ? -1 : 1 }); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'wq') { ui.wq = t.value; $('#win').innerHTML = winners(); } if (t.id === 'q') { ui.q = t.value; $('#list').innerHTML = library(); spin(); } if (t.id === 'pq') { ui.pq = t.value; $('#list').innerHTML = heapList(); spin(); } if (t.id === 'aq') import('./aide.js').then(m => { if ($('#ares')) $('#ares').innerHTML = m.found(t.value); }); if (t.id === 'sq') search(t.value); if (t.id === 'max') { ui.max = +t.value; $('#maxv').textContent = t.value; } if (t.id === 'f-pcr') $('#pcv').textContent = t.value; });
+/** Recherche dans la PAL : le champ remonte en haut de l'écran, pour voir les résultats au-dessus du clavier */
+document.addEventListener('focusin', e => { if (e.target.id !== 'pq' || ui.seek) return; ui.seek = true; const l = $('.v-pal .lib'); l.classList.add('palq'); scrollTo({ top: scrollY + l.getBoundingClientRect().top - parseFloat(getComputedStyle($('.switch')).top), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
 document.addEventListener('change', async e => {
   const t = e.target, f = t.id === 'f-pcr' ? 'pc' : t.dataset.f;
   if (t.id === 'name') { setMeta({ name: t.value.trim() || 'Moi' }); publish(); toast('Enregistré.'); } if (t.dataset.pays && t.value) { setMeta({ pays: { ...meta.pays, [t.dataset.pays]: t.value } }); render(true); toast('Tampon ajouté.'); }
@@ -740,7 +761,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('submit', e => { if (e.target.id !== 'man') return; e.preventDefault(); const v = i => $('#m-' + i).value.trim(), i = v('i') ? isbn13(v('i')) : null; if (v('i') && !i) return toast('Cet ISBN n\'est pas valide.'); if (!v('s')) return toast('Choisis où le ranger.'); const o = { t: v('t'), a: v('a'), isbn: i }, h = books.find(x => same(x, o)), c = CATALOG.find(x => same(x, o)); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...c, id: 'm-' + slug(o.t) + '-' + Date.now().toString(36), ...o, p: +v('p') || c?.p || null, g: c?.g || [] }, v('s')); (e.target.closest('.end2') ? dress(n, ph.e) : Promise.resolve()).then(() => { render(true); book(n.id); }); });
 for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, e => { const d = e.target.closest?.('[data-drop]'); if (n !== 'dragleave' && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); d?.classList.toggle('on', n === 'dragover'); if (n === 'drop' && d) epub(e.dataTransfer.files[0], d.dataset.drop); });
-sheet.addEventListener('close', () => { stopCam(); held = ''; ui.neu = null; ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { ui.pq = ''; if (sheet.open) sheet.close(); render(); });
+sheet.addEventListener('close', () => { stopCam(); held = ''; ui.neu = null; ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { ui.pq = ''; ui.seek = false; ui.rows = PAS; if (sheet.open) sheet.close(); render(); });
 desk.addEventListener('change', () => { if (ready && !location.hash.startsWith('#w-')) render(true); });
 sheet.addEventListener('pointerdown', e => { if (!desk.matches || e.target !== sheet) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) A.close(); });
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio|pal/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
