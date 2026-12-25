@@ -126,9 +126,9 @@ const V = {
     const L = G.level(books, meta), lu = lus(), done = (meta.days || []).at(-1) === today(), read = new Map(lu.filter(G.crafted).map(b => [G.crafted(b), b])), D = G.defis(books, meta), T = G.trophies(books, meta);
     const extra = lu.filter(b => !G.RELICS.includes(G.crafted(b)) && (b.medal || playable(b) || G.locked(b))), all = [...G.RELICS.map(r => [r, read.get(r)]), ...extra.map(b => [G.relic(b), b])].sort((a, b) => (b[1]?.medal || (b[1] ? .5 : 0)) - (a[1]?.medal || (a[1] ? .5 : 0)));
     return `<header class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h1>${esc(L.name)}</h1><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></header>
-    <section class="pad stack o1"><button class="act long daily" data-act="daily" style="${tone(3)}"><strong>${done ? 'Quiz du jour joué' : 'Quiz du jour'}</strong><span>${lu.length ? done ? 'Rejoue pour t\'entraîner, la série est sauvée.' : 'Cinq questions sur les livres que tu as lus.' : 'Termine un livre pour débloquer les questions.'}</span><b class="flame">${meta.streak || 0}<small>${(meta.streak || 0) > 1 ? 'jours' : 'jour'}</small></b></button></section>
+    <section class="pad stack o1"><button class="act long daily" ${done ? 'disabled' : ''} data-act="daily" style="${tone(3)}"><strong>${done ? 'Quiz du jour joué' : 'Quiz du jour'}</strong><span>${lu.length ? done ? `${meta.dayOk == null ? '' : `${meta.dayOk} sur 5. `}Cinq nouvelles questions demain.` : meta.dq?.d === today() ? 'Tu as commencé, reprends où tu en étais.' : 'Cinq questions sur les livres que tu as lus.' : 'Termine un livre pour débloquer les questions.'}</span><b class="flame">${meta.streak || 0}<small>${(meta.streak || 0) > 1 ? 'jours' : 'jour'}</small></b></button></section>
+    <section class="pad o2 full"><h2>Mes reliques <span>${lu.filter(b => b.medal).length} / ${all.length}</span></h2><div class="album">${all.map(([r, b]) => b ? `<button data-act="relic" data-id="${esc(b.id)}">${G.medal(r, b.medal)}<span>${b.medal ? esc(r.n) : 'À gagner'}</span></button>` : `<button class="off" data-act="hint" data-v="${esc(r.t)}">${G.medal(r, 0)}<span>?</span></button>`).join('')}</div></section>
     ${towin(lu)}
-    <section class="pad o3 full"><h2>Mes reliques <span>${lu.filter(b => b.medal).length} / ${all.length}</span></h2><div class="album">${all.map(([r, b]) => b ? `<button data-act="relic" data-id="${esc(b.id)}">${G.medal(r, b.medal)}<span>${b.medal ? esc(r.n) : 'À gagner'}</span></button>` : `<button class="off" data-act="hint" data-v="${esc(r.t)}">${G.medal(r, 0)}<span>?</span></button>`).join('')}</div></section>
     <section class="pad o4"><h2>Défis du mois <span>${D.filter(d => d.ok).length} / ${D.length}</span></h2><ul class="defis">${D.map(d => `<li class="${d.ok ? 'ok' : ''}"><i>★</i><span>${esc(d.n)}</span><b>${d.v}/${d.m}</b></li>`).join('')}</ul></section>
     <section class="pad stack o1 rt"><button class="act long" data-act="duel" style="${tone(0)}">${M.duel}<strong>Duel de livres</strong><span>Deux entrent, un seul sort. Ton vrai top se dessine.</span></button></section>
     <section class="pad o4 rt"><h2>Passeport de lecture</h2>${passport()}</section>
@@ -283,7 +283,8 @@ const foreign = q => { const s = q.q.match(/^(?:Quel (?:nom|lieu) manque ici|Que
 // Le texte de l'EPUB, lu une fois par session
 const novels = new Map(), novel = async b => { if (!b.epub) return []; if (!novels.has(b.id)) { try { const f = await S.getEpub(b.id); novels.set(b.id, f ? await epubText(await f.arrayBuffer()) : []); } catch { return []; } } return novels.get(b.id); };
 async function startQuiz(b) {
-  const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (b && G.locked(b)) return relicSheet(b);
+  const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (!b && (meta.days || []).at(-1) === today()) return toast('Déjà joué aujourd\'hui. Le prochain quiz arrive demain.');
+  if (!b && meta.dq?.d === today() && meta.dq.qs?.length) { qz = { ...meta.dq }; return quiz(); } if (b && G.locked(b)) return relicSheet(b);
   if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q) || !b.qz.v && /manque ici|Quel mot manque/.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
   let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
   const slow = LIVE && far.length || b?.epub && !qs; if (slow) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
@@ -293,11 +294,11 @@ async function startQuiz(b) {
   qz = { b, qs, i: 0, ok: 0 }; quiz();
 }
 function quiz() {
-  const { b, qs, i } = qz, q = qs[i]; if (!q) return endQuiz(); const src = b || books.find(x => x.t === q.t);
+  const { b, qs, i } = qz, q = qs[i]; if (!q) return endQuiz(); if (!b && !i) setMeta({ dq: { d: today(), qs, i, ok: 0 } }); const src = b || books.find(x => x.t === q.t);
   show(`<div class="qz" style="${src ? tint(src) : ''}"><div class="steps" role="img" aria-label="Question ${i + 1} sur ${qs.length}">${qs.map((_, k) => `<i class="${qz.log?.[k] ?? (k === i ? 'cur' : '')}"></i>`).join('')}</div>${src ? `<div class="qc">${/De quel livre/.test(q.q) ? '' : cv(src)}</div>` : ''}<h1>${esc(q.q)}</h1><div class="ans">${q.a.map(a => `<button data-act="ans" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>`, 'full dark');
 }
 function answer(v) {
-  const q = qz.qs[qz.i]; if (qz.wait) return; qz.wait = true; const ok = v === q.ok; qz.log = [...(qz.log || []), ok ? 'ok' : 'ko']; if (ok) qz.ok++; if (qz.b) { qz.b.qz = { qs: qz.qs, i: qz.i + 1, ok: qz.ok, log: qz.log, v: 2 }; save(qz.b); } navigator.vibrate?.(ok ? 30 : [40, 60, 40]);
+  const q = qz.qs[qz.i]; if (qz.wait) return; qz.wait = true; const ok = v === q.ok; qz.log = [...(qz.log || []), ok ? 'ok' : 'ko']; if (ok) qz.ok++; if (qz.b) { qz.b.qz = { qs: qz.qs, i: qz.i + 1, ok: qz.ok, log: qz.log, v: 2 }; save(qz.b); } else setMeta({ dq: { d: meta.dq?.d || today(), qs: qz.qs, i: qz.i + 1, ok: qz.ok, log: qz.log } }); navigator.vibrate?.(ok ? 30 : [40, 60, 40]);
   document.querySelectorAll('.ans button').forEach(e => { if (e.dataset.v === q.ok) e.classList.add('ok'); else if (e.dataset.v === v) e.classList.add('ko'); e.disabled = true; });
   const me = qz; setTimeout(() => { if (qz !== me || !sheet.open) return; qz.wait = false; qz.i++; quiz(); }, ok ? 750 : 1700);
 }
@@ -307,7 +308,7 @@ function endQuiz() {
     const r = G.relic(b), t = G.tier(ok), better = t > (b.medal || 0); delete b.qz; if (better) { b.medal = t; b.won = today(); } if (b.medal === 3) delete b.lock; else b.lock = Date.now() + 7 * 864e5; const back = b.lock && new Date(b.lock).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); save(b); setMeta({ quizOk: (meta.quizOk || 0) + ok });
     h = t ? `<div class="reveal">${G.medal(r, Math.max(t, b.medal || 0), 'xl')}</div><h1>${esc(r.n)}</h1><p>${better ? `Relique en ${G.METAL[t].toLowerCase()}` : `Tu l'as déjà en ${G.METAL[b.medal].toLowerCase()}`} · ${ok} sur ${qs.length}</p><button class="btn" data-act="close">La poser sur l'étagère</button>${b.medal < 3 ? `<p class="mut">Pour viser l'or, reviens ${back}.</p>` : ''}` : `<div class="reveal shut">${M.lock}</div><h1>${ok} sur ${qs.length}</h1><p>Il en fallait trois. Le quiz se ferme une semaine, retour ${back}.</p><button class="btn" data-act="close">D'accord</button>`;
   } else {
-    setMeta(G.played(meta, today(), ok));
+    setMeta({ ...G.played(meta, today(), ok), dq: null, dayOk: ok });
     h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}</p><button class="btn" data-act="close">Terminer</button>`;
   }
   const L = G.level(books, meta); qz = null; render(true);
