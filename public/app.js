@@ -140,6 +140,13 @@ const V = {
     <div class="wl pad">${l.map(b => `<article style="${tint(b)}"><button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}</button><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a><button class="btn" data-act="bought" data-id="${esc(b.id)}">Je l'ai</button></div></div></article>`).join('') || none('Aucune envie pour l\'instant.', addBtn())}</div>`;
   }
 };
+/** Deux lignes entières, la troisième à moitié : on voit qu'il y a une suite à faire défiler */
+function fitTray(top) {
+  const a = $('.tray .album'); if (!a) return; if (top == null) top = a.scrollTop; a.style.maxHeight = ''; a.classList.remove('more'); const l = [...a.children], t0 = l[0].offsetTop, rows = [...new Set(l.map(e => e.offsetTop))];
+  if (rows.length > 2) { a.classList.add('more'); a.style.maxHeight = rows[2] - t0 + l[0].offsetWidth * .56 + 8 + 'px'; a.scrollTop = top || 0; fadeTray(a); }
+}
+const fadeTray = a => { a.classList.toggle('tr-haut', a.scrollTop > 4); a.classList.toggle('tr-fin', a.scrollTop + a.clientHeight > a.scrollHeight - 6); };
+document.addEventListener('scroll', e => { if (e.target.matches?.('.tray .album')) fadeTray(e.target); }, { capture: true, passive: true }); document.fonts?.ready.then(() => fitTray()); addEventListener('resize', () => fitTray());
 /** Les reliques gagnées, sur trois marches ; toucher une marche montre les siennes */
 function podium(lu) {
   const by = [0, 1, 2, 3].map(t => lu.filter(b => b.medal === t).sort((a, b) => (b.won || '').localeCompare(a.won || ''))), at = ui.metal || [3, 2, 1].find(t => by[t].length) || 3, read = new Set(lu.map(G.crafted)), left = G.RELICS.filter(r => !read.has(r)), K = { 1: 'Bronze', 2: 'Argent', 3: 'Or' };
@@ -196,7 +203,7 @@ function render(keep) {
   const y = scrollY, t = tab(), f = document.activeElement?.id, pos = document.activeElement?.selectionStart, hx = $('.nows')?.scrollLeft;
   look(); $('#tools').innerHTML = `${brand()}<a class="stl" href="#stats"${t === 'stats' ? ' aria-current="page"' : ''}>${I.stats}Stats</a><button data-act="settings" aria-label="Réglages">${I.user}</button>`;
   $('#nav').innerHTML = [['biblio', 'Biblio'], ['pal', 'PAL'], 0, ['jouer', 'Jouer'], ['souhaits', 'Envies']].map(x => x ? `<a href="#${x[0]}"${x[0] === t ? ' aria-current="page"' : ''}>${I[x[0]]}<span>${x[1]}</span></a>` : `<button data-act="add" aria-label="Ajouter un livre">${I.plus}</button>`).join('');
-  app.className = 'v-' + t; app.innerHTML = V[t](); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx;
+  app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx;
   if (keep && f && app.contains(document.getElementById(f))) { const e = document.getElementById(f); e.focus({ preventScroll: true }); try { e.setSelectionRange(pos, pos); } catch { } }
 }
 const X = `<button class="x" data-act="close" aria-label="Fermer">${I.x}</button>`;
