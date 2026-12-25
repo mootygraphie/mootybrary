@@ -335,3 +335,4 @@ body:not(.pub) :is(.v-jouer)>section:not(.full){grid-column:2;margin-inline:0 14
 @media(min-width:760px) and (min-height:500px){body:not(.pub) .v-pal>.lib.large{grid-column:2/4;grid-row:2;margin-right:0;--g:0px}body:not(.pub) .v-pal>.lib.large~section{grid-column:2;grid-row:3;margin:44px 28px 0 0}body:not(.pub) .v-pal>.lib.large~section:last-child{grid-column:3;margin:44px 0 0 28px}}
 @media(max-width:345px){:root .au strong{font-size:14px!important}}
 .chc{width:fit-content;margin:0 auto}.chc+form{margin-top:4px}
+.pq{position:relative;width:min(336px,calc(100% - 44px));margin:0 auto 18px}.pq .ic{position:absolute;left:17px;top:50%;translate:0 -50%;width:20px;height:20px;color:var(--mut);pointer-events:none}.pq input{width:100%;min-height:48px;padding-left:46px;border-radius:99px}.v-pal .none{margin-top:6px}
