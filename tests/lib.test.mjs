@@ -67,6 +67,15 @@ test('quiz : uniquement sur l\'histoire', async () => {
   assert.equal(G.bookQuiz(b, []), null); assert.deepEqual(fromPlot(b, []), []); assert.equal(G.locked({ ...b, lock: Date.now() + 9e8 }), 0);
 });
 
+test('quiz : les noms propres restent tels quels, les mots ordinaires n\'en sont pas', async () => {
+  const { fromPlot, misnamed } = await import('../public/plot.js'), { readFileSync } = await import('node:fs');
+  const plot = '<p>La jeune Joy vit seule dans une station en orbite depuis dix ans.</p><p>Le vaisseau doit revenir sur Terre avant la fin de l\'hiver, mais les moteurs sont en panne.</p><p>Une colonie survit sur Mars dans le silence, et personne ne répond à la radio.</p><p>Quand un inconnu frappe à la porte, Joy comprend que tout le monde a menti.</p>', seen = new Set();
+  for (let i = 0; i < 200; i++) for (const q of fromPlot({ t: 'Orbite', a: 'Zoé Kervadec' }, [plot])) { assert.ok(!misnamed(q), q.q); if (/personnage/.test(q.q)) seen.add(q.ok); if (/quel lieu/.test(q.q)) assert.equal(q.ok, 'Mars'); }
+  assert.deepEqual([...seen], ['Joy']);
+  assert.ok(misnamed({ q: 'Quel personnage croise-t-on dans cette histoire ?', ok: 'Terre' })); assert.ok(!misnamed({ q: 'Où se cache la Seconde Fondation ?', ok: 'Sur Terre' }));
+  assert.match(readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'), /<html lang="fr" translate="no">/); // sinon le navigateur change « Joy » en « Joie »
+});
+
 test('reliques : un objet lié à l\'histoire, plus de plumes', async () => {
   const G = await import('../public/game.js'), { CATALOG } = await import('../public/data.js'), { MOTIFS } = await import('../public/relics.js');
   for (const b of CATALOG) assert.ok(G.crafted(b), b.t); assert.equal(new Set(CATALOG.map(b => G.relic(b).n)).size, CATALOG.length);

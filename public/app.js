@@ -3,7 +3,7 @@ import { COVERS } from './covers.js';
 import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
-import { incipit, excerpt } from './plot.js';
+import { incipit, excerpt, misnamed } from './plot.js';
 import { demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
@@ -470,8 +470,8 @@ const foreign = q => { const s = q.q.match(/^(?:Quel (?:nom|lieu) manque ici|Que
 const novels = new Map(), novel = async b => { if (!b.epub) return []; if (!novels.has(b.id)) { try { const f = await S.getEpub(b.id); novels.set(b.id, f ? await epubText(await f.arrayBuffer()) : []); } catch { return []; } } return novels.get(b.id); };
 async function startQuiz(b) {
   const lu = lus(); if (!b && !lu.length) return toast('Termine un livre pour jouer.'); if (!b && (meta.days || []).at(-1) === today()) return toast('Déjà joué aujourd\'hui. Le prochain quiz arrive demain.');
-  if (!b && meta.dq?.d === today() && meta.dq.qs?.length) { qz = { ...meta.dq }; return quiz(); } if (b && G.locked(b)) return relicSheet(b);
-  if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q) || !b.qz.v && /manque ici|Quel mot manque/.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
+  if (!b && meta.dq?.d === today() && meta.dq.qs?.length && !meta.dq.qs.some(misnamed)) { qz = { ...meta.dq }; return quiz(); } if (b && G.locked(b)) return relicSheet(b);
+  if (b?.qz?.qs.some(q => OLD.test(q.q) || foreign(q) || misnamed(q) || !b.qz.v && /manque ici|Quel mot manque/.test(q.q))) delete b.qz; if (b?.qz) { qz = { b, ...b.qz }; return quiz(); }
   let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
   const slow = LIVE && far.length || b?.epub && !qs; if (slow) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
   const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))), text = b && !qs ? await novel(b) : []; if (slow && !$('.load')) return;
