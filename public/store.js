@@ -99,6 +99,15 @@ export async function born(b) {
   const r = await net(`https://www.googleapis.com/books/v1/volumes?maxResults=40&country=FR&q=${encodeURIComponent(`intitle:"${bare(b.t)[0]}" inauthor:"${last}"`)}&key=${k}`); if (!r.ok) throw Error('réseau');
   const Y = ((await r.json()).items || []).filter(({ volumeInfo: v }) => bare(v.title).includes(bare(b.t)[0])).map(({ volumeInfo: v }) => +(v.publishedDate || '').slice(0, 4)).filter(y => y > 1450); return Y.length ? Math.min(...Y) : null;
 }
+/** Thèmes d'un livre selon les bibliothèques (Open Library, en anglais), pour choisir sa relique */
+export async function themes(b) {
+  const last = norm(b.a.split(',')[0]).split(' ').pop(), junk = /reading|librar|braille|blind|type books|translat|criticism|literature|media tie|study and|award|bestseller|language/i;
+  for (const t of bare(b.t)) try {
+    const r = await net(`https://openlibrary.org/search.json?limit=5&fields=author_name,edition_count,subject&q=${encodeURIComponent(t + ' ' + last)}`); if (!r.ok) continue;
+    const d = ((await r.json()).docs || []).filter(d => d.subject && d.author_name?.some(a => norm(a).includes(last))).sort((x, y) => y.edition_count - x.edition_count)[0]; if (d) return d.subject.filter(s => !junk.test(s));
+  } catch { }
+  return [];
+}
 /** Résumés d'éditeur trouvés en ligne : [{t, a, isbn, d}] */
 export async function plots(b) {
   const q = b.t + ' ' + b.a, k = await conf(), get = async (u, f) => { try { const r = await net(u); return r.ok ? f(await r.json()) : []; } catch { return []; } };

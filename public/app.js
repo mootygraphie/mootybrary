@@ -3,7 +3,7 @@ import { COVERS } from './covers.js';
 import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, readEpub, clippings, surname, heard, asks, stats, isFr, epubText } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
-import { demoStore, fireStore, online, editions, byIsbn, apple, plots, born } from './store.js';
+import { demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
 const LIVE = /\.(web\.app|firebaseapp\.com)$|^localhost$/.test(location.hostname);
@@ -241,9 +241,9 @@ let forging = false;
 async function forge() {
   if (forging || !ready) return; forging = true; const tried = forge.tried ||= new Set();
   try {
-    for (let b; (b = books.filter(b => b.st !== 'wish' && !G.crafted(b) && !tried.has(b.id) && (!b.mo || b.mg > 0 && b.mg < 4)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
-      const id = b.id; tried.add(id); const T = await plotOf(b).catch(() => []); b = get(id); if (!b || !ready) continue;
-      const k = G.choose(b, T, books), old = b.mo; if (k.sure || !b.mo) b.mo = k.k; if (T.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; save(b);
+    for (let b; (b = books.filter(b => b.st !== 'wish' && !G.crafted(b) && !tried.has(b.id) && (!b.mo || b.mv !== 2 || b.mg > 0 && b.mg < 4)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
+      const id = b.id; tried.add(id); const [T, H] = await Promise.all([plotOf(b).catch(() => []), LIVE ? themes(b).catch(() => []) : []]); b = get(id); if (!b || !ready) continue;
+      const k = G.choose(b, T, books, H), old = b.mo; if (k.sure || !b.mo || b.mv !== 2) b.mo = k.k; b.mv = 2; if (T.length || H.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; save(b);
       if (b.mo !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
     }
   } finally { forging = false; }
@@ -338,7 +338,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'fiche') return; e.preventDefault(); const v = i => $('#e-' + i).value.trim(), num = i => +v(i) || null, l = neat(v('l').replace(/,/g, ' ').trim()), f = neat(v('f').replace(/,/g, ' ').trim()), more = $('#e-m') ? v('m') : '', o = { t: v('t'), a: [(f + ' ' + l).trim(), more].filter(Boolean).join(', '), nf: l, y: num('y'), p: num('p') }; if (!o.t || !l) return toast('Il faut un titre et un auteur.');
   const b = ui.neu || cur(), moved = b.y !== o.y && o.y; if (!b) return;
   if (ui.neu) { const h = books.find(x => same(x, { ...b, ...o })); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...b, ...o, ...(moved ? { fy: 1 } : {}) }, v('s')); ui.neu = null; render(true); toast(`Ajouté : ${ST[n.st]}`); return book(n.id); }
-  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
+  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
   Object.assign(b, o); if (moved) b.fy = 1; upd(b); toast('Fiche enregistrée.'); setTimeout(forge, 300); setTimeout(dates, 600);
 });
 const resHtml = () => results.length ? results.map(hit).join('') : sq ? `<p>Aucun résultat${S.live ? '' : ' dans le petit catalogue de la démo. En ligne, la recherche couvrira des millions de livres'}.</p><button class="btn alt" data-act="mode" data-v="manual">L'ajouter à la main</button>` : `<div class="posters d4">${CATALOG.filter(c => c.col && !books.some(b => same(b, c))).slice(0, 12).map(b => `<button class="po" data-act="sugg" data-v="${esc(b.t)}" aria-label="${esc(b.t)}">${cv(b)}</button>`).join('')}</div>`;

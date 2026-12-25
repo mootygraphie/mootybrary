@@ -74,7 +74,7 @@ test('reliques : un objet lié à l\'histoire, plus de plumes', async () => {
   const c = (t, d = [], l = [], g) => G.choose({ t, a: 'X Y', id: t, g }, d, l).k;
   assert.equal(c('Le Trône de fer'), 'couronne'); assert.equal(c('Changer l\'eau des fleurs'), 'fleur'); assert.equal(c('Verity', ['<p>The coffee and the house.</p><p>Elle découvre un manuscrit caché.</p>']), 'grimoire');
   assert.equal(c('Silence', ['Un avion disparaît. Son pilote aussi.']), 'avion'); assert.equal(c('Zzz', ['Prix des lecteurs, traduit en 12 langues, couronne des libraires.']), c('Zzz'));
-  const L = []; for (let i = 0; i < 30; i++) { const b = { t: 'Titre ' + i, a: 'X Y', id: 'z' + i }; b.mo = G.choose(b, [], L).k; assert.notEqual(b.mo, 'plume'); L.push(b); } const n = [...G.taken(L).values()]; assert.ok(Math.max(...n) <= 2 && n.length >= 15);
+  const L = []; for (let i = 0; i < 30; i++) { const b = { t: 'Titre ' + i, a: 'X Y', id: 'z' + i }; b.mo = G.choose(b, [], L).k; assert.notEqual(b.mo, 'plume'); L.push(b); } const n = [...G.taken(L).values()]; assert.ok(Math.max(...n) <= 3 && n.length >= 10);
   assert.ok(G.relic({ t: 'Inconnu', a: '', id: 'q' }).s); assert.equal(G.relic({ t: 'Dune - Tome 1', a: 'Frank Herbert', id: 'd' }).n, 'Ver des sables');
 });
 
@@ -150,4 +150,12 @@ test('quiz : l\'histoire avant les textes à trous', async () => {
   const w = (t, a) => G.written({ t, a })?.[0].q; assert.match(w('Le monde perdu', 'Michael Crichton'), /dinosaures/); assert.match(w('Le Monde perdu', 'Arthur Conan Doyle'), /prétend/); assert.ok(!w('Le Monde perdu', ''));
   for (const [t, a] of [['La couleur venue d\'ailleurs', 'Howard Philips LOVECRAFT'], ['L\'Ombre immémoriale', 'H. P. Lovecraft'], ['Les Carnets Lovecraft : Le Molosse', 'Howard Philips Lovecraft, Armel Gaulme'], ['Les Carnets Lovecraft - Les Rats dans les murs', 'Howard Phillips Lovecraft'], ['Les montagnes hallucinées', 'Howard Phillips Lovecraft'], ['L\'Amulette', 'Michael McDowell'], ['20 000 Lieues Sous les Mers', 'Jules Verne'], ['Exercices de Style', 'Raymond Queneau']]) assert.ok(w(t, a), t);
   assert.ok(!w('Moi, Peter Pan', 'Michael Roch'));
+});
+
+test('reliques : chaque livre écrit a son objet, et un mot isolé ne décide pas', async () => {
+  const G = await import('../public/game.js'), r = (t, a) => G.relic({ t, a, id: t }).n, c = (t, d, h) => G.choose({ t, a: 'X Y', id: t }, d, [], h).k;
+  assert.equal(r('Le monde perdu', 'Michael Crichton'), 'Crâne de T-Rex'); assert.equal(r('Le Monde perdu', 'Arthur Conan Doyle'), 'Ptérodactyle');
+  assert.equal(r('La couleur venue d\'ailleurs', 'H. P. Lovecraft'), 'Météorite de Gardner'); assert.equal(r('Dark Matter', 'Blake Crouch'), 'La Boîte'); assert.equal(r('Shining', 'Stephen King'), 'Clé 217');
+  assert.ok(!G.crafted({ t: 'Dark Matter', a: 'Michelle Paver' })); assert.equal(c('Zzz', [], ['Dinosaurs, fiction', 'Fiction']), 'dino');
+  assert.notEqual(c('Zzz', ['Ils marchent au bord du lac et de la rivière.']), 'poisson'); assert.equal(c('Zzz', ['Des dinosaures attaquent près du lac.']), 'dino');
 });

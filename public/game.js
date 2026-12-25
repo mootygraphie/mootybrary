@@ -39,14 +39,15 @@ Kafka sur le rivage|Chat perdu|275|<path class="c" d="M16 60c-4-20 4-28 4-34L18 
 Le Nom de la rose|Grimoire interdit|0|<path class="b" d="M10 8h40a4 4 0 0 1 4 4v48H14a4 4 0 0 1-4-4z"/><path class="a" d="M10 8h8v44h-4a4 4 0 0 0-4 4z"/><path class="c" d="M36 18c9 0 11 8 7 13s-11 5-14 0 0-13 7-13z"/><path class="l" d="M36 34v14M14 52h40"/>
 Le Hobbit|L'Unique|44|<path class="b" fill-rule="evenodd" d="M32 8a28 24 0 1 0 0 48 28 24 0 0 0 0-48zm0 11a19 13 0 1 1 0 26 19 13 0 0 1 0-26z"/><path class="a" d="M32 8A28 24 0 0 0 4 32h9a19 13 0 0 1 19-13z"/><path class="l" d="m16 48 4-4M26 52l2-4M38 52l-2-4M48 48l-4-4"/>`;
 export const RELICS = R.split('\n').map(l => { const [t, n, h, s] = l.split('|'); return { t, n, h: +h, s }; });
-const byT = new Map([...RELICS, ...SPECS].flatMap(r => [[norm(r.t), r], [last(r.t), r]]));
+// titre → [{ w: auteurs, r: relique }] ; deux livres peuvent porter le même titre
+const byT = new Map();
 for (const [x, y] of ALIAS) if (byT.has(norm(y))) byT.set(norm(x), byT.get(norm(y)));
 /** Relique propre à ce livre, si on en a dessiné une */
-export const crafted = b => match(b, byT);
+export const crafted = b => find(b, byT);
 export const relic = b => crafted(b) || (m => ({ t: b.t, n: m.n, h: 262, s: m.s }))(MOTIFS.get(b.mo) || MOTIFS.get(pick(b).k));
 /** Combien de fois chaque objet est déjà donné à un autre livre */
 export const taken = (books, me) => books.reduce((m, b) => { const k = b !== me && (crafted(b)?.k || (!crafted(b) && b.mo)); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map());
-export const choose = (b, texts, books) => pick(b, texts, taken(books, b));
+export const choose = (b, texts, books, themes) => pick(b, texts, taken(books, b), themes);
 export const METAL = ['', 'Bronze', 'Argent', 'Or'];
 export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg></span>`;
 
@@ -182,20 +183,17 @@ La Ferme des animaux@Orwell|Qui les animaux chassent-ils au début ?>Le fermier 
 La Planète des singes@Boulle|Que sont les humains sur la planète Soror ?>Des bêtes chassées/Des dieux/Des marchands/Des fantômes|Quelle chimpanzé aide Ulysse Mérou ?>Zira/Nova/Phyllis/Hélène|Comment Ulysse prouve-t-il son intelligence ?>Il parle devant une assemblée de singes/Il construit une fusée/Il gagne un duel/Il dessine une carte|Que découvre-t-il en revenant sur Terre ?>Des singes l'y attendent/Elle est vide/Rien n'a changé/Elle est sous l'eau|Où un couple de voyageurs trouve-t-il ce récit ?>Dans une bouteille dans l'espace/Dans une grotte/Dans une bibliothèque/Au fond de la mer`;
 const QUIZ = new Map();
 for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, [...(QUIZ.get(k) || []), { w: n.split(',').map(norm), e }]); WHO.set(k, n.split(',').map(norm)); } }
-for (const [x, y] of ALIAS) { QUIZ.set(norm(x), QUIZ.get(norm(y))); WHO.set(norm(x), WHO.get(norm(y))); }
+for (const r of [...RELICS, ...SPECS]) for (const k of new Set([norm(r.t), last(r.t)])) byT.set(k, [...(byT.get(k) || []), { w: r.w ? r.w.split(',').map(norm) : WHO.get(k) || [], e: r }]);
+for (const [x, y] of ALIAS) for (const M of [QUIZ, byT]) if (M.has(norm(y))) M.set(norm(x), [...(M.get(norm(x)) || []), ...M.get(norm(y))]);
 const DULL = /^((tome|livre|volume|vol|t|book) ?(1|i|un|one)|integrale|roman|poche|edition.*|nouvelle.*|texte integral)$/, parts = t => t.split(/\s*[:(),–—]\s*|\s+-\s+/).map(norm).filter(Boolean);
 const core = (t, a) => parts(t).filter(p => !DULL.test(p) && !/^(tome|livre|volume|vol|t) ?\d+$/.test(p) && p !== norm(a)).at(-1);
 /** Même histoire, malgré les titres d'éditeurs ; deux tomes d'un cycle restent différents */
 export const sameStory = (b, t, a) => norm(a).includes(norm(b.a).split(' ').at(-1)) && !!core(b.t, b.a) && core(b.t, b.a) === core(t, a) && !/analyse|resume|fiche de lecture|extrait|coffret/.test(norm(t));
 /** Questions écrites pour ce livre. Un titre d'éditeur (« Cycle : Titre », « Titre (tome 1) ») est reconnu si l'auteur colle ; un autre tome du cycle, non. */
-export function written(b) {
-  const by = norm(b.a || ''), of = k => QUIZ.get(k)?.find(x => x.w.some(w => w && by.includes(w)))?.e, k = norm(b.t), all = QUIZ.get(k), P = parts(b.t), i = P.findLastIndex(p => !DULL.test(p));
+export const written = b => find(b, QUIZ);
+function find(b, M) {
+  const by = norm(b.a || ''), of = k => M.get(k)?.find(x => x.w.some(w => w && by.includes(w)))?.e, k = norm(b.t), all = M.get(k), P = parts(b.t), i = P.findLastIndex(p => !DULL.test(p));
   return of(k) || ((!by || by === 'auteur inconnu') && all?.length === 1 ? all[0].e : null) || i >= 0 && of(P[i]) || null;
-}
-function match(b, M) {
-  const by = norm(b.a || ''); if (M.has(norm(b.t)) && (!by || by === 'auteur inconnu' || WHO.get(norm(b.t))?.some(w => w && by.includes(w)))) return M.get(norm(b.t));
-  const P = parts(b.t), mine = p => M.has(p) && WHO.get(p)?.some(w => w && norm(b.a).includes(w));
-  const i = P.findLastIndex(p => !DULL.test(p)); return i >= 0 && mine(P[i]) ? M.get(P[i]) : null;
 }
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ready = q => ({ ...q, a: mix(q.a) });
