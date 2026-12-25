@@ -182,6 +182,11 @@ export function wishes(items, { on = [], k = 'prio', asc = false } = {}) {
   const by = { prio: (x, y) => x.p - y.p, date: (x, y) => dated && x.b.d.localeCompare(y.b.d) || y.i - x.i, titre: (x, y) => t(x.b.t, y.b.t), auteur: (x, y) => t(nom(x.b), nom(y.b)) || t(x.b.t, y.b.t) }[k];
   return l.sort((x, y) => (asc ? 1 : -1) * by(x, y) || x.i - y.i).map(x => x.b);
 }
+/** Livres à l'affiche : ceux choisis (`ids`, dans l'ordre du choix) encore dans la liste, sinon ceux du plus haut niveau présent, les plus récents d'abord ; `max` au plus */
+export function affiche(items, ids, max = 5) {
+  const own = (ids || []).map(id => items.find(b => b.id === id)).filter(Boolean); if (own.length) return own.slice(0, max);
+  const top = Math.max(...items.map(b => b.prio || 1)); return wishes(items.filter(b => (b.prio || 1) === top).map(b => ({ b, t: b.t, a: b.a, d: b.date || b.added })), { k: 'date' }).slice(0, max).map(x => x.b);
+}
 /** Rassemble les écritures d'un même auteur. `sure` : noms de référence, préférés pour l'affichage. `fixed` : livres dont le nom a été réglé à la main, qui passent avant tout. */
 export function gather(list, sure = [], fixed = []) {
   const s = list.join('|') + sure.length + fixed.map(b => b.a + '>' + b.nf).join('|'); if (s === sig) return; sig = s;

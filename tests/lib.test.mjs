@@ -210,3 +210,9 @@ test('envies : filtre et tris dans les deux sens', () => {
   assert.equal(ts({ k: 'titre', asc: true }), 'Écume Été Fable Zoo'); assert.equal(ts({ k: 'auteur', asc: true }), 'Été Zoo Écume Fable'); assert.equal(ts({ k: 'auteur' }), 'Fable Écume Zoo Été');
   assert.equal(wishes(L.map(({ d, ...b }) => b), { k: 'date', asc: true }).map(b => b.t).join(' '), 'Écume Fable Été Zoo');
 });
+import { affiche } from '../public/lib.js';
+test('envies à l\'affiche : la sélection, sinon le plus haut niveau', () => {
+  const L = [['a', 3, '2026-01-01'], ['b', 1, '2026-05-01'], ['c', 3, '2026-03-01'], ['d', 2, '2026-04-01']].map(([id, prio, date]) => ({ id, t: id, a: 'X Y', prio, date })), ids = (...x) => affiche(...x).map(b => b.id).join('');
+  assert.equal(ids(L), 'ca'); assert.equal(ids(L, ['b', 'a']), 'ba'); assert.equal(ids(L, ['parti']), 'ca'); assert.equal(ids(L, ['parti', 'd']), 'd');
+  assert.equal(ids(L, [], 1), 'c'); assert.equal(ids([]), ''); assert.ok(L.includes(affiche(L)[0]));
+});
