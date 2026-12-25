@@ -203,6 +203,9 @@ const HEAP = [['pile', 'PAL', 'M3 16h18v4H3zM5 11h15v4H5zM3 6h16v4H3z'], ...['mo
 const bar = (L, on, act) => `<div class="switch${L.length < 6 ? ' few' : ''}" role="group" aria-label="Affichage">${L.map(([v, t, d]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>`;
 /** Change d'affichage ; si la barre est collée en haut, la nouvelle vue s'ouvre à son début */
 function swap(k, key, v) { ui[k] = v; ui.rows = PAS; try { localStorage.setItem(key, v); } catch { } const top = () => parseFloat(getComputedStyle($('.switch')).top), up = $('.switch')?.getBoundingClientRect().top <= top() + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - top()); }
+/** Les onglets collés en haut de l'écran masquent ce qui défile derrière eux */
+const stuck = () => { const s = $('.lib .switch'); s?.classList.toggle('stuck', s.getBoundingClientRect().top <= parseFloat(getComputedStyle(s).top) + 1); };
+addEventListener('scroll', stuck, { passive: true });
 const V = {
   accueil() {
     if (!of('lu').length && !of('cours').length) return `<section class="hm hello"><div class="gc">${CATALOG.filter(c => c.v).slice(0, 9).map(cv).join('')}</div><h1>Bienvenue${meta.name && meta.name !== 'Moi' ? ' ' + esc(meta.name) : ''}</h1><p>L'étagère est à toi. Commence par le dernier livre que tu as aimé. Trois ou quatre notes suffisent pour lancer les recommandations et les quiz.</p>${addBtn('Ajouter mon premier livre')}<button class="btn alt" data-act="add" data-v="kindle">Importer depuis mon Kindle</button><button class="lk" data-act="aide">Comment ça marche ?</button></section>`;
@@ -325,7 +328,7 @@ function render(keep) {
   const y = scrollY, t = tab(), f = document.activeElement?.id, pos = document.activeElement?.selectionStart, hx = $('.nows')?.scrollLeft;
   look(); $('#tools').innerHTML = `${brand()}${[['souhaits', 'Mes envies', I.heart], ['compte', 'Mon compte', I.user]].map(([k, n, i]) => `<a class="stl" href="#${k}" aria-label="${n}"${t === k ? ' aria-current="page"' : ''}>${i}</a>`).join('')}`;
   $('#nav').innerHTML = [['accueil', 'Accueil'], ['biblio', 'Biblio'], 0, ['pal', 'PAL'], ['jouer', 'Jouer']].map(x => x ? `<a href="#${x[0]}"${x[0] === t ? ' aria-current="page"' : ''}>${I[x[0]]}<span>${x[1]}</span></a>` : `<button data-act="add" aria-label="Ajouter un livre">${I.plus}</button>`).join('');
-  app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); spin(); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx;
+  app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); spin(); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx; stuck();
   if (keep && f && app.contains(document.getElementById(f))) { const e = document.getElementById(f); e.focus({ preventScroll: true }); try { e.setSelectionRange(pos, pos); } catch { } }
 }
 const X = `<button class="x" data-act="close" aria-label="Fermer">${I.x}</button>`;
