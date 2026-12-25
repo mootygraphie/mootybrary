@@ -19,6 +19,11 @@ const NOISE = /^((tome|livre|volume|vol|t|partie|episode|numero|n) ?\d*|[ivx]+|\
 const segs = t => String(t || '').split(/\s*[:(),;/[\]–—|]\s*|\s+-\s+|\.\s+/).map(x => norm(x).replace(/ (tome|livre|volume|vol|t) ?\d+$/, '').replace(/ (l )?integrale$/, '').replace(/(?<=[a-z]) \d$/, '')).filter(x => x && !NOISE.test(x));
 /** Titres à chercher : le volume d'abord (« Cycle, tome 2 : Titre »), puis le début (« Titre : sous-titre ») */
 export const bare = t => { const s = segs(t); return s.length ? [...new Set([s.at(-1), s[0]])] : [norm(t)]; };
+/** La fiche Open Library de ce livre précis : même auteur et même titre (original ou français). Un autre livre du même auteur ne compte pas. */
+export function sameWork(docs, t, last) {
+  const key = x => x.replace(/^(le|la|les|l|the|a|an) /, ''), names = d => [d.title, ...(d.editions?.docs || []).map(e => e.title)].flatMap(x => [norm(x), ...bare(x)]).map(key);
+  return (docs || []).filter(d => d.author_name?.some(a => norm(a).includes(last)) && names(d).includes(key(norm(t)))).sort((x, y) => (y.edition_count || 0) - (x.edition_count || 0));
+}
 /** Pour les suggestions : ai-je déjà ce livre, sous n'importe quel titre d'éditeur ? Dans le doute, on ne le propose pas. */
 export function owned(b, c) {
   if (same(b, c)) return true;

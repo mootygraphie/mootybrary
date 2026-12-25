@@ -1,6 +1,6 @@
 // Deux implémentations de la même interface : démo (ce navigateur) et Firebase.
 import { demo } from './data.js';
-import { norm, bare, firstYear, birthYear, possible, isFr } from './lib.js';
+import { sameWork, norm, bare, firstYear, birthYear, possible, isFr } from './lib.js';
 const net = u => fetch(u, { signal: AbortSignal.timeout(7000) });
 const KEY = 'mootybrary2';
 const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('mootybrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('epub'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
@@ -120,8 +120,8 @@ export async function born(b) {
 export async function themes(b) {
   const last = norm(b.a.split(',')[0]).split(' ').pop(), junk = /reading|librar|braille|blind|type books|translat|criticism|literature|media tie|study and|award|bestseller|language/i;
   for (const t of bare(b.t)) try {
-    const r = await net(`https://openlibrary.org/search.json?limit=5&fields=author_name,edition_count,subject&q=${encodeURIComponent(t + ' ' + last)}`); if (!r.ok) continue;
-    const d = ((await r.json()).docs || []).filter(d => d.subject && d.author_name?.some(a => norm(a).includes(last))).sort((x, y) => y.edition_count - x.edition_count)[0]; if (d) return d.subject.filter(s => !junk.test(s));
+    const r = await net(`https://openlibrary.org/search.json?limit=5&lang=fr&fields=key,title,author_name,edition_count,subject,editions,editions.title&q=${encodeURIComponent(t + ' ' + last)}`); if (!r.ok) continue;
+    const d = sameWork((await r.json()).docs, t, last).find(d => d.subject); if (d) return d.subject.filter(s => !junk.test(s));
   } catch { }
   return [];
 }

@@ -446,12 +446,12 @@ let forging = false;
 async function forge() {
   if (forging || !ready) return; forging = true; const tried = forge.tried ||= new Set();
   try {
-    const bare = b => !G.crafted(b) && (!b.mo || b.mv !== 2 || b.mg > 0 && b.mg < 4);
+    const bare = b => !G.crafted(b) && (!b.mo || b.mv !== 3 || b.mg > 0 && b.mg < 4);
     for (let b; (b = books.filter(b => b.st !== 'wish' && !tried.has(b.id) && (bare(b) || unsure(b))).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
       const id = b.id, relic = bare(b), ask = unsure(b); tried.add(id); const [T, H] = await Promise.all([plotOf(b).catch(() => []), LIVE && relic ? themes(b).catch(() => []) : []]); b = get(id); if (!b || !ready) continue;
       const old = b.mo, was = playable(b);
       if (ask) { let ok = !!G.bookQuiz(b, T); if (!ok && b.epub) { const kept = novels.has(id), text = await novel(b); ok = !!G.bookQuiz(b, T, text); if (!kept) novels.delete(id); b = get(id); if (!b || !ready) continue; } b.qa = ok ? 1 : -(Date.now() + (T.length ? 30 : 3) * 864e5); }
-      if (relic) { const k = G.choose(b, T, books, H); if (k.sure || !b.mo || b.mv !== 2) b.mo = k.k; b.mv = 2; if (T.length || H.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; }
+      if (relic && LIVE && b.mv === 2 && b.mo && !T.length && !H.length && !(b.mg > 2)) b.mg = (b.mg || 0) + 1; /* réseau muet : on garde l'objet et on réessaie */ else if (relic) { const k = G.choose(b, T, books, H, b.mv === 2 ? b.mo : null); if (k.sure || !b.mo || b.mv !== 3) b.mo = k.k; b.mv = 3; if (T.length || H.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; }
       if (!navigator.onLine && LIVE) return; save(b);
       if ((b.mo !== old || playable(b) !== was || ask && location.hash === '#jouer') && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
     }

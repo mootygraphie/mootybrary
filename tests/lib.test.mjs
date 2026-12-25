@@ -169,6 +169,15 @@ test('reliques : chaque livre écrit a son objet, et un mot isolé ne décide pa
   assert.notEqual(c('Zzz', ['Ils marchent au bord du lac et de la rivière.']), 'poisson'); assert.equal(c('Zzz', ['Des dinosaures attaquent près du lac.']), 'dino');
 });
 
+test('reliques : les thèmes viennent du bon livre, pas d\'un autre du même auteur', async () => {
+  const G = await import('../public/game.js'), { sameWork } = await import('../public/lib.js'), K = ['Stephen King'];
+  const docs = [{ title: 'Christine', author_name: K, edition_count: 66 }, { title: 'It', author_name: K, edition_count: 96, subject: ['Clowns'] }, { title: 'The Stand', author_name: K, edition_count: 87, editions: { docs: [{ title: 'Le Fleau' }] } }];
+  assert.deepEqual(sameWork(docs, 'Christine', 'king').map(d => d.title), ['Christine']); assert.deepEqual(sameWork(docs, 'le fleau', 'king').map(d => d.title), ['The Stand']); assert.equal(sameWork(docs, 'Billy Summers', 'king').length, 0); assert.equal(sameWork(undefined, 'x', 'king').length, 0);
+  assert.equal(G.relic({ t: 'Christine', a: 'Stephen King', id: 'c', mo: 'ballon', mv: 2 }).n, 'La Plymouth Fury'); assert.ok(!G.crafted({ t: 'Christine', a: 'Dominique Bona' }));
+  const b = { t: 'Zzz', a: 'X Y', id: 'z', g: ['horreur'] }, S = ['Des dinosaures attaquent. Un robot et un androide aussi.'];
+  assert.notEqual(G.choose(b, [], [], [], 'ballon').k, 'ballon'); assert.equal(G.choose(b, S, [], [], 'dino').k, 'dino'); assert.equal(G.choose(b, S, [], [], 'robot').k, 'robot'); // une relique encore justifiée ne change pas
+});
+
 test('la série du quiz retombe à zéro après un jour manqué', () => {
   const m = { days: ['2026-12-30', '2026-12-31'], streak: 2 };
   assert.equal(G.streakNow(m, '2026-12-31'), 2); assert.equal(G.streakNow(m, '2027-01-01'), 2); assert.equal(G.streakNow(m, '2027-01-02'), 0); assert.equal(G.streakNow({}, '2027-01-02'), 0);

@@ -47,7 +47,7 @@ export const crafted = b => find(b, byT);
 export const relic = b => crafted(b) || (m => ({ t: b.t, n: m.n, h: 262, s: m.s }))(MOTIFS.get(b.mo) || MOTIFS.get(pick(b).k));
 /** Combien de fois chaque objet est déjà donné à un autre livre */
 export const taken = (books, me) => books.reduce((m, b) => { const k = b !== me && (crafted(b)?.k || (!crafted(b) && b.mo)); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map());
-export const choose = (b, texts, books, themes) => pick(b, texts, taken(books, b), themes);
+export const choose = (b, texts, books, themes, keep) => pick(b, texts, taken(books, b), themes, keep);
 export const METAL = ['', 'Bronze', 'Argent', 'Or'];
 export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg>${tier ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
 
