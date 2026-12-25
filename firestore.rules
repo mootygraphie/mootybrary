@@ -2,22 +2,30 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // installer.sh remplace ADRESSE_AUTORISEE dans une copie locale, jamais envoyée sur GitHub.
-    function moi() {
-      return request.auth != null && request.auth.token.email == 'ADRESSE_AUTORISEE' && request.auth.token.email_verified == true;
+    function verifie() { return request.auth != null && request.auth.token.email_verified == true; }
+    function proprio() { return verifie() && request.auth.token.email == 'ADRESSE_AUTORISEE'; }
+    // Compte ouvert : le propriétaire, ou une adresse qu'il a activée depuis l'appli.
+    function actif() { return proprio() || (verifie() && exists(/databases/$(database)/documents/acces/$(request.auth.token.email.lower()))); }
+    // Adresses activées : seul le propriétaire les voit et les change.
+    match /acces/{email} {
+      allow read, delete: if proprio();
+      allow create, update: if proprio() && email == email.lower() && request.resource.data.keys().hasOnly(['at']);
     }
-    // Livres, réglages et EPUB : privés.
-    match /users/{uid}/{doc=**} { allow read, write: if moi() && request.auth.uid == uid; }
+    // Livres, réglages et EPUB : chacun les siens, propriétaire compris.
+    match /users/{uid}/{doc=**} { allow read, write: if request.auth != null && request.auth.uid == uid && actif(); }
     // Liste de souhaits : lisible par qui a le lien, jamais listable.
     match /wishlists/{slug} {
       allow get: if true;
-      allow write: if moi();
+      allow create: if actif() && request.resource.data.owner == request.auth.uid;
+      allow update: if actif() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
+      allow delete: if actif() && resource.data.owner == request.auth.uid;
       match /res/{item} {
         allow read: if true;
         // Un visiteur réserve un livre de la liste une seule fois, sans pouvoir modifier ni effacer.
         allow create: if request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string
           && request.resource.data.by.size() > 0 && request.resource.data.by.size() <= 40 && request.resource.data.at == request.time
           && get(/databases/$(database)/documents/wishlists/$(slug)).data.ids.hasAny([item]);
-        allow delete: if moi();
+        allow delete: if actif() && get(/databases/$(database)/documents/wishlists/$(slug)).data.owner == request.auth.uid;
       }
     }
   }

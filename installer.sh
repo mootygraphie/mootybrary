@@ -19,7 +19,7 @@ retry() {
 
 OWNER=$(gcloud config get-value account 2>/dev/null || true)
 [[ "$OWNER" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "Aucun compte Google détecté. Ouvre https://shell.cloud.google.com, puis relance."; exit 1; }
-read -rp "Seul le compte $OWNER pourra ouvrir l'appli. C'est bien le tien ? (o/n) " OK
+read -rp "Le compte $OWNER sera propriétaire de l'appli et pourra en activer d'autres. C'est bien le tien ? (o/n) " OK
 [[ "$OK" =~ ^[oOyY] ]] || { echo "Arrêté. Ouvre Cloud Shell avec le bon compte, puis relance."; exit 1; }
 
 SITE=${1:-$(cat .site 2>/dev/null || echo mootybrary)}
@@ -55,7 +55,7 @@ database() {
 }
 retry database
 
-say "4/6 Règles d'accès, réservées à $OWNER"
+say "4/6 Règles d'accès, propriétaire $OWNER"
 retry fb deploy --only firestore:rules --project "$PROJECT" --non-interactive
 
 say "5/6 Connexion Google et mise en ligne"

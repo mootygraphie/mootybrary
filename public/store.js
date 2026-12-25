@@ -19,6 +19,8 @@ export function demoStore() {
     put(b) { const i = s.books.findIndex(x => x.id === b.id); i < 0 ? s.books.unshift(b) : s.books[i] = b; save(); },
     del(id) { s.books = s.books.filter(b => b.id !== id); save(); },
     meta(m) { s.meta = m; save(); },
+    guests(cb) { cb(s.acc ??= []); },
+    async guest(email, on) { s.acc = s.acc.filter(g => g.email !== email); if (on) s.acc.push({ email, at: new Date().toISOString().slice(0, 10) }); save(); this.guests(this.onGuests); },
     putEpub: (id, file) => tx('readwrite', o => o.put(file, id)), getEpub: id => tx('readonly', o => o.get(id)), delEpub: id => tx('readwrite', o => o.delete(id)),
     async publish() { }, async wishlist() { return { name: s.meta.name, items: s.books.filter(b => b.st === 'wish'), res: s.res }; },
     async reserve(slug, id, by) { s.res[id] = { by }; save(); }, async resetRes() { s.res = {}; save(); },
@@ -39,17 +41,25 @@ export async function fireStore() {
   return {
     live: true, auth, onError: () => { },
     login: () => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return U.signInWithPopup(auth, p); },
-    logout: () => U.signOut(auth),
+    // La copie locale de Firestore sert à tous les comptes du navigateur : on la vide en partant, sauf s'il reste des livres à envoyer.
+    async logout() {
+      const sent = await Promise.race([F.waitForPendingWrites(db).then(() => true, () => false), new Promise(r => setTimeout(r, 4000, false))]);
+      await U.signOut(auth); if (sent) await F.terminate(db).then(() => F.clearIndexedDbPersistence(db)).catch(() => { }); history.replaceState(null, '', location.pathname); location.reload();
+    },
     open(cb, out) {
       U.onAuthStateChanged(auth, u => {
         stop.forEach(f => f()); stop = []; books = []; meta = null;
         if (!u) return out();
+        if (uid && uid !== u.uid) return location.reload(); // autre compte : rien du précédent ne reste en mémoire
         uid = u.uid; let b0 = false;
-        const go = () => b0 && meta && cb(books, meta), err = e => out(e.code === 'permission-denied' ? 'Ce compte n\'a pas accès à cette bibliothèque.' : 'Connexion à la base impossible.');
+        const go = () => b0 && meta && cb(books, meta), err = e => out(e.code === 'permission-denied' ? { closed: u.email } : { fail: true });
         stop = [F.onSnapshot(F.collection(db, 'users', uid, 'books'), q => { books = q.docs.map(d => d.data()).sort((x, y) => (y.date || '').localeCompare(x.date || '')); b0 = true; go(); }, err),
           F.onSnapshot(at('meta', 'main'), d => { meta = d.data() || { slug: 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 12), name: (u.displayName || 'Moi').split(' ')[0], no: [] }; if (!d.exists()) F.setDoc(at('meta', 'main'), meta).catch(this.onError); go(); }, err)];
       });
     },
+    // Adresses activées. La base ne les donne qu'au propriétaire : pour tout autre compte, cb n'est jamais appelé.
+    async guests(cb) { const c = F.collection(db, 'acces'); try { await F.getDocsFromServer(c); } catch { return; } stop.push(F.onSnapshot(c, q => cb(q.docs.map(d => ({ email: d.id, ...d.data() }))), () => { })); },
+    guest: (email, on) => on ? F.setDoc(F.doc(db, 'acces', email), { at: new Date().toISOString().slice(0, 10) }) : F.deleteDoc(F.doc(db, 'acces', email)),
     put(b) { F.setDoc(at('books', b.id), b).catch(this.onError); }, del(id) { F.deleteDoc(at('books', id)).catch(this.onError); }, meta(m) { F.setDoc(at('meta', 'main'), m).catch(this.onError); },
     // L'EPUB est découpé en morceaux de 700 Ko : gratuit, sans Cloud Storage ni carte bancaire.
     async putEpub(id, file) {

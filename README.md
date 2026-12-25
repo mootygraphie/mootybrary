@@ -2,7 +2,7 @@
 
 Bibliothèque personnelle : livres lus et notés, pile à lire, liste de souhaits partageable avec liens Cultura, scan de code-barres, recommandations, stockage d'EPUB, quiz, reliques à collectionner et citations lues en photo. Pensé pour le téléphone, avec une mise en page adaptée aux tablettes et aux ordinateurs.
 
-Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google réservée à un seul compte. Hors de Firebase, l'appli s'ouvre en mode démo et garde tout dans le navigateur. Tant que personne n'est connecté, seul l'écran de connexion s'affiche ; la liste d'envies partagée reste lisible par son lien.
+Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google réservée au propriétaire et aux comptes qu'il active. Chaque compte a sa propre bibliothèque, sans aucun lien avec les autres. Hors de Firebase, l'appli s'ouvre en mode démo et garde tout dans le navigateur. Tant que personne n'est connecté, seul l'écran de connexion s'affiche ; la liste d'envies partagée reste lisible par son lien.
 
 **Aucune adresse e-mail ni donnée personnelle ne doit être ajoutée à ce dépôt.**
 
@@ -14,7 +14,9 @@ Pages statiques sur Firebase Hosting, données dans Firestore, connexion Google 
 4. Lance `bash installer.sh` (ou `bash installer.sh autre-nom` pour une autre adresse que mootybrary.web.app).
 
 Le script crée le projet Firebase, la base, les règles, la connexion Google et la clé Google Livres, met le site en ligne, puis branche le déploiement : chaque modification sur `main` est publiée.
-Après une modification de `firestore.rules`, relance `bash installer.sh` : GitHub ne publie que le site.
+Après une modification de `firestore.rules`, lance `bash regles.sh` dans Google Cloud Shell : GitHub ne publie que le site.
+
+Pour ouvrir l'appli à quelqu'un : Mon compte, Comptes invités, puis son adresse Google. Les adresses activées sont gardées dans Firestore (`acces/`), lisibles du seul propriétaire.
 
 ## Bon à savoir
 
@@ -30,5 +32,6 @@ Après une modification de `firestore.rules`, relance `bash installer.sh` : GitH
 ## Développer
 
 - Tests : `node --test tests/*.test.mjs`
+- Règles d'accès : `npx firebase-tools emulators:exec --only firestore --project demo-mooty "node tools/regles.mjs"`
 - En local : `npx firebase-tools emulators:start --project demo-mooty`, puis http://localhost:5000
 - Captures de l'aide (`public/aide/`) : `node tools/captures.mjs <dossier des couvertures> <photo d'un livre>`, à relancer quand un écran change. Les textes sont dans `public/aide.js`.

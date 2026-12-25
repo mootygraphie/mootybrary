@@ -76,7 +76,7 @@ const CH = [
     { t: 'La recherche ne répond pas', p: ['Les catalogues en ligne limitent le nombre de recherches par minute. Attends un instant et recommence, ou ajoute le livre à la main.'] },
     { t: 'Un EPUB est refusé', p: ['Il doit finir par .epub et peser 20 Mo au maximum. Un fichier protégé par un éditeur peut être rangé, mais pas lu par l\'appli pour les quiz.'] },
     { t: 'L\'icône sur mon téléphone est ancienne', p: ['Une icône déjà posée sur l\'écran d\'accueil ne change pas toute seule. Supprime le raccourci, puis ajoute-le de nouveau depuis le navigateur.'] },
-    { t: 'Mes livres sont-ils en sécurité ?', p: ['Ta bibliothèque est privée et liée à ton compte Google. Elle est enregistrée en ligne : tu la retrouves en te connectant depuis un autre appareil. Seule la liste d\'envies est visible par les personnes qui ont son lien.'] }
+    { t: 'Mes livres sont-ils en sécurité ?', p: ['Ta bibliothèque est privée et liée à ton compte Google : les autres personnes qui utilisent Mootybrary ne voient pas tes livres, et tu ne vois pas les leurs. Elle est enregistrée en ligne : tu la retrouves en te connectant depuis un autre appareil. Seule la liste d\'envies est visible par les personnes qui ont son lien.'] }
   ] }
 ];
 const START = [['Ajoute trois ou quatre livres que tu as lus', 'ajouter'], ['Donne-leur des étoiles', 'fiche'], ['Gagne ta première relique', 'jouer'], ['Remplis ta pile à lire', 'pal'], ['Partage ta liste d\'envies', 'envies']];
