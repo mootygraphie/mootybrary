@@ -443,10 +443,10 @@ function add(m = mode) {
   stopCam(); mode = m; ui.id = null;
   const body = m === 'search' ? `<input id="sq" type="search" placeholder="Titre, auteur ou ISBN" aria-label="Chercher un livre" value="${esc(sq)}" autocomplete="off"><div class="snap"><label class="cv1">${I.cam}<strong>Photographier la couverture</strong><input type="file" data-cover="new" accept="image/*" capture="environment" class="vh"></label><button data-act="mode" data-v="scan">${I.bar}<strong>Scanner le code-barres</strong></button></div><div id="res" class="stack">${resHtml()}</div>`
     : m === 'photo' ? shoot('new')
-    : m === 'scan' ? `<div class="cam" id="cam"><svg viewBox="0 0 200 110" aria-hidden="true"><path d="M4 26V4h26M170 4h26v22M196 84v22h-26M30 106H4V84"/></svg></div><p id="cammsg">Vise le code-barres au dos du livre. L'image reste sur ton appareil.</p><button class="btn" data-act="cam">Ouvrir la caméra</button><div class="row"><label class="btn alt">Lire une photo<input type="file" id="shot" accept="image/*" class="vh"></label>${S.live ? '' : '<button class="btn alt" data-act="fakescan">Simuler un scan</button>'}</div><div class="row"><input id="isbn" inputmode="numeric" placeholder="Ou tape l'ISBN" aria-label="ISBN" style="flex:1"><button class="btn alt" data-act="isbn">OK</button></div><div id="res" class="stack"></div>`
+    : m === 'scan' ? `<div class="cam" id="cam"><svg viewBox="0 0 200 110" aria-hidden="true"><path d="M4 26V4h26M170 4h26v22M196 84v22h-26M30 106H4V84"/></svg></div><p id="cammsg" role="status">J'ouvre la caméra…</p><button class="btn" data-act="cam" id="camgo" hidden>Rallumer la caméra</button><div id="res" class="stack"></div><div class="row"><label class="btn alt">Lire une photo<input type="file" id="shot" accept="image/*" class="vh"></label>${S.live ? '' : '<button class="btn alt" data-act="fakescan">Simuler un scan</button>'}</div><div class="row"><input id="isbn" inputmode="numeric" placeholder="Ou tape l'ISBN" aria-label="ISBN" style="flex:1"><button class="btn alt" data-act="isbn">OK</button></div>`
       : m === 'epub' ? drop('Déposer un EPUB', 'new') + `<p class="mut">Le titre et l'auteur sont lus dans le fichier. ${S.live ? 'Il est rangé dans ton espace privé.' : 'Dans la démo, il reste dans ce navigateur.'}</p>`
         : m === 'kindle' ? `<p>Branche ton Kindle en USB et choisis <strong>documents/My Clippings.txt</strong>. J'en tire les livres, tes surlignements et la dernière page marquée, sans doublon.</p><label class="drop"><strong>Choisir My Clippings.txt</strong><span class="mut">Lu sur ton appareil</span><input type="file" id="clip" accept=".txt,text/plain" class="vh"></label><p class="mut">Amazon n'ouvre pas la progression en direct. Au quotidien, règle le pourcentage dans la fiche du livre en cours.</p>` : manual();
-  show(`<div class="bd stack"><h1>Ajouter</h1>${chips('mode', [['search', 'Chercher'], ['photo', 'Couverture'], ['scan', 'Code-barres'], ['epub', 'EPUB'], ['kindle', 'Kindle'], ['manual', 'À la main']], m)}${body}</div>`, 'full add'); if (m === 'search') $('#sq').focus();
+  show(`<div class="bd stack"><h1>Ajouter</h1>${chips('mode', [['search', 'Chercher'], ['photo', 'Couverture'], ['scan', 'Code-barres'], ['epub', 'EPUB'], ['kindle', 'Kindle'], ['manual', 'À la main']], m)}${body}</div>`, 'full add'); if (m === 'search') $('#sq').focus(); if (m === 'scan') { last = ''; cam(); }
 }
 const manual = (o = {}) => `<form id="man" class="stack"><label>Titre<input id="m-t" required maxlength="200" value="${esc(o.t || '')}"></label><label>Auteur<input id="m-a" required maxlength="120" value="${esc(o.a || '')}"></label><div class="row"><label style="flex:1">Pages<input id="m-p" type="number" inputmode="numeric" min="1" max="9999"></label><label style="flex:2">ISBN<input id="m-i" inputmode="numeric" value="${esc(o.isbn || '')}"></label></div><label>Où le ranger<select id="m-s">${Object.entries(ST).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn">Ajouter</button></form>`;
 const tongue = l => { try { return 'en ' + new Intl.DisplayNames('fr', { type: 'language' }).of(l.split('-')[0]); } catch { return l; } };
@@ -472,13 +472,13 @@ async function search(q) {
   catch { if (n === seq && $('#res')) $('#res').innerHTML = resHtml() + '<p>La recherche en ligne ne répond pas. Réessaie dans un instant.</p>'; }
 }
 async function code(raw) {
-  const i = isbn13(raw); if (!i) return toast('Ce code n\'est pas un ISBN valide.'); stopCam(); navigator.vibrate?.(60); const box = $('#res'); if (!box) return;
+  const i = isbn13(raw); if (!i) return toast('Ce code n\'est pas un ISBN valide.'); last = i; navigator.vibrate?.(60); const box = $('#res'); if (!box) return;
   let l = [...books, ...CATALOG].filter(b => b.isbn === i).slice(0, 1);
-  if (!l.length && S.live) { box.innerHTML = '<p>Code lu, je cherche le livre…</p>'; try { l = (await online('', i)).slice(0, 3); } catch { toast('La recherche en ligne ne répond pas.'); } }
+  if (!l.length && S.live) { box.innerHTML = '<p>Code lu, je cherche le livre…</p>'; try { l = (await online('', i)).slice(0, 3); } catch { toast('La recherche en ligne ne répond pas.'); } if (last !== i) return; } // un autre code a été lu entre-temps
   results = l; if ($('#res')) $('#res').innerHTML = l.length ? hit(l[0]) : `<p><strong>ISBN ${i} bien lu.</strong> ${S.live ? 'Je n\'ai pas trouvé ce livre, complète la fiche.' : 'La démo n\'a pas accès aux bases de livres. En ligne, la fiche se remplira seule.'}</p>${manual({ isbn: i })}`;
 }
-let stream, loop;
-function stopCam() { clearTimeout(loop); stream?.getTracks().forEach(t => t.stop()); stream = null; }
+let stream, loop, last = '', camN = 0;
+function stopCam() { camN++; clearTimeout(loop); stream?.getTracks().forEach(t => t.stop()); stream = null; $('#cam video')?.remove(); }
 const zx = () => globalThis.ZXing ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/zxing.min.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
 async function decode(im, w, h) {
   if ('BarcodeDetector' in globalThis) try { const r = await new BarcodeDetector({ formats: ['ean_13'] }).detect(im); if (r[0]) return r[0].rawValue; } catch { }
@@ -486,13 +486,21 @@ async function decode(im, w, h) {
   const Z = ZXing, hints = new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13]], [Z.DecodeHintType.TRY_HARDER, true]]);
   try { return new Z.MultiFormatReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))), hints).getText(); } catch { return null; }
 }
+/** La caméra s'allume seule en ouvrant « Code-barres » et reste active d'un livre à l'autre, tant que cet écran est affiché. */
 async function cam() {
+  stopCam(); const n = camN, off = t => { if (n !== camN || !$('#cammsg')) return; stopCam(); $('#cammsg').textContent = t; $('#camgo').hidden = false; }; $('#camgo').hidden = true;
   try {
-    stopCam(); const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }); if (!$('#cam')) return s.getTracks().forEach(t => t.stop());
-    stream = s; const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = s; $('#cam').prepend(v); await v.play(); $('#cammsg').textContent = 'Caméra active. Approche le code-barres du cadre.';
-    const tick = async () => { if (stream !== s || !v.isConnected) return s.getTracks().forEach(t => t.stop()); const r = v.videoWidth && await decode(v, v.videoWidth, v.videoHeight); if (stream !== s) return; if (r && isbn13(r)) { v.remove(); $('#cammsg').textContent = 'Code lu.'; return code(r); } loop = setTimeout(tick, 180); }; tick();
-  } catch { if ($('#cammsg')) $('#cammsg').textContent = 'La caméra n\'est pas disponible ici. Prends le code en photo ou tape l\'ISBN.'; }
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }); if (n !== camN || !$('#cam') || !sheet.open) return s.getTracks().forEach(t => t.stop());
+    stream = s; s.getVideoTracks()[0].onended = () => off('La caméra s\'est coupée.'); const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = s; $('#cam').prepend(v); await v.play(); if (n !== camN) return;
+    const say = 'Vise le code-barres au dos du livre. L\'image reste sur ton appareil.'; $('#cammsg').textContent = say;
+    const tick = async () => {
+      let r; try { r = v.videoWidth && !document.activeElement?.closest('#man') && await decode(v, v.videoWidth, v.videoHeight); } catch { } if (n !== camN) return; if (!v.isConnected) return stopCam();
+      const i = r && isbn13(r); if (i && i !== last) { $('#cam').classList.add('ok'); setTimeout(() => $('#cam')?.classList.remove('ok'), 700); $('#cammsg').textContent = 'Code lu. Tu peux viser le livre suivant.'; code(r); }
+      loop = setTimeout(tick, 180);
+    }; tick();
+  } catch (e) { off(e?.name === 'NotAllowedError' ? 'L\'accès à la caméra est refusé. Autorise-la pour ce site dans ton navigateur, ou tape l\'ISBN.' : 'La caméra n\'est pas disponible ici. Prends le code en photo ou tape l\'ISBN.'); }
 }
+document.addEventListener('visibilitychange', () => { if (!$('#cam') || !sheet.open) return; document.hidden ? stopCam() : cam(); });
 /* ---------- photo de couverture ---------- */
 let ph;
 const shoot = k => `<div class="snap one"><label class="cv1">${I.cam}<strong>Prendre la photo</strong><span>Livre à plat, sur un fond uni, sans reflet</span><input type="file" id="cov-${k}" data-cover="${k}" accept="image/*" capture="environment" class="vh"></label></div><label class="btn alt">Choisir dans mes photos<input type="file" data-cover="${k}" accept="image/*" class="vh"></label><p class="mut">${LIVE ? 'Ta photo sert à retrouver ton édition en ligne. Si je ne trouve pas mieux, c\'est elle qui sert de couverture.' : 'Ta photo sert à retrouver la couverture officielle. Cette démo n\'a pas accès à Internet : elle ne connaît que ses 55 livres. Si je ne trouve pas mieux, c\'est elle qui sert de couverture.'}</p>`;
@@ -603,7 +611,7 @@ const A = {
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
   spine: (d, el) => { if (el.classList.contains('on')) return book(d.id); const o = el.parentElement.querySelector('.on'); if (o) { o.classList.remove('on'); ui.open.delete(o.dataset.id); } el.classList.add('on'); ui.open.add(d.id); },
   spin: (d, el) => { if (ui.at === d.id) return book(d.id); el.parentElement.scrollTo({ left: [...el.parentElement.children].indexOf(el) * STEP, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
+  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } const s = $('.switch'), up = s && s.getBoundingClientRect().top <= parseFloat(getComputedStyle(s).top) + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - parseFloat(getComputedStyle($('.switch')).top)); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
   oracle: () => { ui.pick = null; oracle(); }, mood: d => { ui.mood = d.v; ui.pick = null; oracle(); }, draw: () => { const b = drawFrom(); oracle(); if (!b) return; const c = $('.cards3'); c.classList.add('mix'); setTimeout(() => $('.cards3') && oracle(b), 900); }, blind,
   tear: (d, el) => { el.classList.add('torn'); const b = get(d.id); $('#bl').innerHTML = `<strong>${esc(b.t)}</strong><br>${esc(b.a)}<br><button class="btn" data-act="start" data-id="${esc(b.id)}" style="margin-top:12px">Je commence</button>`; }, deck: () => deck(true), sw: d => sw(d.v),
   start: d => { const b = get(d.id); b.st = 'cours'; b.added ||= b.date; b.page = 0; delete b.pc; b.date = today(); save(b); sheet.close(); location.hash = 'accueil'; render(); toast('Bonne lecture !'); },
