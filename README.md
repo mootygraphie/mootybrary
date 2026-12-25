@@ -31,3 +31,4 @@ Après une modification de `firestore.rules`, relance `bash installer.sh` : GitH
 
 - Tests : `node --test tests/*.test.mjs`
 - En local : `npx firebase-tools emulators:start --project demo-mooty`, puis http://localhost:5000
+- Captures de l'aide (`public/aide/`) : `node tools/captures.mjs <dossier des couvertures> <photo d'un livre>`, à relancer quand un écran change. Les textes sont dans `public/aide.js`.
