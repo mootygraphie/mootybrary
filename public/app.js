@@ -99,7 +99,7 @@ function drawers() {
 function home() {
   const cur = of('cours').sort((a, b) => (b.date || '').localeCompare(a.date || '')), lu = lus(), r = lu.filter(b => b.r);
   return `<section class="hm">${cur.length ? `<div class="nows${cur.length > 1 ? ' many' : ''}">${cur.map(b => `<button class="now" data-act="open" data-id="${esc(b.id)}" style="${tint(b)}"><strong style="${fit(b.t, 34, 440)}">${esc(b.t)}</strong><span class="nw"><span class="nat">${cv(b)}</span><span class="ni"><span>${esc(b.a)}</span><b>${pct(b)}<small>%</small></b><span class="bar"><i style="width:${pct(b)}%"></i></span><span>${b.p ? `page ${Math.round(b.page ?? pct(b) * b.p / 100)} sur ${b.p}` : 'en cours'}</span></span></span></button>`).join('')}</div>` : '<a class="now idle" href="#pal"><strong>On lit quoi ?</strong><span>Choisis dans ta pile à lire</span></a>'}
-  ${lu.length ? `${figures(lu, r)}<div class="pad"><h2>Derniers lus</h2><div class="last">${lu.slice(0, 5).map(b => `<button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}${b.r ? `, ${dec(b.r)} sur 5` : ''}">${cv(b)}<span>${b.r ? dec(b.r) + ' <i>★</i>' : ''}</span></button>`).join('')}</div></div>` : ''}</section>`;
+  ${lu.length ? figures(lu, r) : ''}</section>`;
 }
 const desk = matchMedia('(min-width:760px) and (min-height:500px)'), wide = () => desk.matches ? Math.min(1120, document.documentElement.clientWidth - 80) : Math.min(480, document.documentElement.clientWidth) - 40;
 /** Relique gagnée, posée en bas de la couverture : ombre ou dégradé derrière, reflet devant */
