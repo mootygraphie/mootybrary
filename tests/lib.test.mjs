@@ -174,3 +174,13 @@ test('les années impossibles sont écartées', async () => {
   assert.equal(settle(1800, 2008, 1962), 2008); assert.equal(settle(1800, 2008, null), 2008); assert.equal(settle(1900, 1912, 1859), 1912); assert.equal(settle(1843, 1844, 1802), 1843); assert.equal(settle(1995, 2001, null), 1995); assert.equal(settle(null, 1965, 1920), 1965);
   assert.ok(!possible(2999)); assert.ok(possible(1818, 1797));
 });
+
+test('résumé : le bon livre, en français, qui raconte l\'histoire', async () => {
+  const { blurb, plain } = await import('../public/lib.js'), G = await import('../public/game.js'), b = { t: 'La Lampe', a: 'Zoé Kervadec', isbn: null };
+  const fr = 'Chaque soir, la jeune Maëlle surveille la mer depuis la côte. Son frère, ancien marin, ne dort plus dans la maison. Un matin, une lettre relance une enquête que tout le village croyait oubliée.', en = 'Every night the young girl watches the sea from the coast and waits for her brother, who never sleeps in the house again after the storm that took the boats.';
+  assert.equal(plain('<p>L&#39;&eacute;t&#xe9;&nbsp;&lt;b&gt;long&lt;/b&gt;</p><p>Fin</p>'), 'L\'été long\nFin');
+  const pick = (l, x = b) => blurb(l, x, G.sameStory), one = (t, a, d) => ({ t, a, d });
+  assert.equal(pick([one('La Lampe', 'Zoé Kervadec', en), one('La Lampe', 'Zoé Kervadec', 'Texte intégral. ' + fr), one('La Lampe', 'Zoé Kervadec', '<p>' + fr + '</p>')]), fr);
+  assert.equal(pick([one('La Lampe', 'Paul Autre', fr), one('Le Phare', 'Zoé Kervadec', fr)]), ''); assert.equal(pick([]), '');
+  assert.equal(pick([{ t: 'Kervadec T1', a: '', isbn: '9782070415731', d: fr }], { ...b, isbn: '9782070415731' }), fr);
+});

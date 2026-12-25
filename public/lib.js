@@ -111,7 +111,7 @@ export async function readEpub(buf) {
   const clean = s => (s || '').replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
   const tag = n => clean(opf.match(new RegExp(`<dc:${n}[^>]*>([\\s\\S]*?)</dc:${n}>`))?.[1]);
   const isbn = [...opf.matchAll(/<dc:identifier[^>]*>([\s\S]*?)<\/dc:identifier>/g)].map(m => isbn13(clean(m[1]))).find(Boolean) || null;
-  return { t: tag('title'), a: tag('creator'), isbn };
+  const d = tag('description'); return { t: tag('title'), a: tag('creator'), isbn, ...(d && { d }) };
 }
 // « My Clippings.txt » du Kindle : surlignements, signets et leur position. Interface en français ou en anglais.
 const MOIS = 'janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' '), MONTHS = 'january february march april may june july august september october november december'.split(' ');
@@ -224,4 +224,18 @@ const XXW = new Set('di che è della del dello delle degli dei con per una uno g
 export function isFr(s) {
   const W = String(s).toLowerCase().match(/\p{L}+/gu) || [], f = W.filter(w => FRW.has(w)).length, x = W.filter(w => XXW.has(w)).length + (/[¿¡ßłąęőåøãõìòñ]/i.test(s) ? 1 : 0) + (/[\u0370-\u05ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(s) ? 9 : 0);
   return f > 0 && f > x * 2;
+}
+
+/** Texte simple d'un résumé en HTML, paragraphes gardés */
+export function plain(s) {
+  const E = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç', ocirc: 'ô', icirc: 'î', ucirc: 'û', ugrave: 'ù', rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', mdash: '—', ndash: '–', oelig: 'œ' };
+  const un = s => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => { const c = h ? parseInt(h, 16) : +d; return n ? E[n] ?? m : c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; }), strip = s => s.replace(/(?<=[\p{L},;:.])(?=<(?:i|em)>)|(?<=[\p{L}]<\/(?:i|em)>)(?=\p{L})/gu, ' ').replace(/<br[^>]*>|<\/(p|div|li|h\d)>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '');
+  return strip(un(strip(String(s || '')))).replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{2,}/g, '\n').replace(/ \? (?=\p{Ll})/gu, ' – ').trim();
+}
+/** Le résumé qui ressemble le plus à un 4e de couverture, parmi ceux trouvés en ligne : bon livre, en français, qui raconte l'histoire. '' si aucun ne convient. */
+export function blurb(list, b, same) {
+  const spam = /^extraits? ?:|texte intégral|édition numérique|typographi|fiche de lecture|\ben vo\b|mise en page|liseuse|table des matières|cette édition (contient|comprend)|domaine public/i, praise = /chef[- ]d.(œ|oe)uvre|best-?seller|l.auteur|écrivain|préface|roman (original|culte|bouleversant)|est un (roman|livre|récit)|traduction/gi;
+  const me = norm(b.t), by = norm(b.a).split(' ').at(-1), tail = x => me.includes(' ') && by && norm(x.t).endsWith(' ' + me) && norm(x.a).includes(by); // « Jurassic Park - Tome 2 Le Monde perdu »
+  const l = list.map((x, i) => { const d = plain(x.d), n = d.length; return { d, ok: n > 119 && isFr(d) && !spam.test(d) && (b.isbn && x.isbn === b.isbn || same(b, x.t, x.a) || tail(x)), s: (b.isbn && x.isbn === b.isbn ? 4 : 0) + (n < 250 ? -2 : n <= 1800 ? 2 : 0) - Math.min(3, (d.match(praise) || []).length) - i * .05 }; }).filter(x => x.ok).sort((x, y) => y.s - x.s);
+  const d = l[0]?.d || ''; return d.length > 4000 ? d.slice(0, 3990).replace(/\s+\S*$/, '') + '…' : d;
 }

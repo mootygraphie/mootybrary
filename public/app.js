@@ -1,6 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, heard, asks, stats, isFr, epubText } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import { incipit, excerpt } from './plot.js';
@@ -11,7 +11,8 @@ const LIVE = /\.(web\.app|firebaseapp\.com)$|^localhost$/.test(location.hostname
 let S, books = [], meta = { no: [] }, ready = false;
 const VIEW = 'mootyview', kept = (() => { try { return localStorage.getItem(VIEW); } catch { } })(); // l'affichage choisi reste après un rechargement
 const VUES = ['vitrine', 'accordeon', 'mosaique', 'carrousel', 'journal', 'auteurs'], first = { couv: 'mosaique' }[kept] || kept;
-const ui = { view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
+const PILES = ['pile', 'mosaique', 'carrousel', 'auteurs'], PILE = 'mootypal', heap = (() => { try { return localStorage.getItem(PILE); } catch { } })();
+const ui = { pile: PILES.includes(heap) ? heap : 'pile', view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => iso(new Date());
 const fr = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const days = s => Math.max(0, Math.round((Date.now() - new Date(s + 'T12:00')) / 864e5));
@@ -104,7 +105,8 @@ function home() {
 const desk = matchMedia('(min-width:760px) and (min-height:500px)'), wide = () => desk.matches ? Math.min(1120, document.documentElement.clientWidth - 80) : Math.min(480, document.documentElement.clientWidth) - 40;
 /** Relique gagnée, posée en bas de la couverture : ombre ou dégradé derrière, reflet devant */
 const seal = b => b.medal ? `<i class="dg"></i><span class="pl" style="--w:-${hash(b.id) % 60 / 10}s"><i class="sol"></i>${G.medal(G.relic(b), b.medal)}</span>` : '';
-const bk = (b, h, cls = '', act = 'open', x = '') => `<button class="${cls}${b.st === 'pal' ? ' todo' : ''}" data-act="${act}" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}${b.medal ? `, relique : ${esc(G.relic(b).n)}` : ''}" ${x}>${h}</button>`;
+const inPal = () => tab() === 'pal', since = b => days(b.added || b.date || today()); // dans la PAL, rien n'est grisé
+const bk = (b, h, cls = '', act = 'open', x = '') => `<button class="${cls}${b.st === 'pal' && !inPal() ? ' todo' : ''}" data-act="${act}" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}${b.medal ? `, relique : ${esc(G.relic(b).n)}` : ''}" ${x}>${h}</button>`;
 const cut = (l, s) => { let i = 0; return s.map(n => l.slice(i, i += n)); };
 const even = (l, max) => { const k = Math.ceil(l.length / max); return cut(l, Array.from({ length: k }, (_, i) => Math.floor(l.length / k) + (i < l.length % k ? 1 : 0))); };
 /** Planches toujours pleines : 3 ou 4 couvertures sur téléphone */
@@ -129,7 +131,7 @@ function holes(l, big, C) {
   let n = 0; for (let y = 0; y < g.length; y++) for (let x = 0; x < C; x++) n += free(y, x); return n;
 }
 function mosaic(all, max) {
-  const C = desk.matches ? 8 : 4; let l = all;
+  const C = desk.matches ? 8 : 4; let l = all; if (inPal()) { l = [...l].sort((x, y) => since(y) - since(x)); let best = new Set(), low = Infinity; for (let n = Math.min(l.length, Math.ceil(l.length / 7) + 3); n >= 0; n--) { const s = new Set(l.slice(0, n)), h = holes(l, s, C) * 9 + Math.abs(n - Math.ceil(l.length / 7)); if (h < low) { low = h; best = s; } } return wallOf(l, best, C); } // PAL : d'abord et en grand, ceux qui attendent depuis le plus longtemps
   if (max && all.length + 3 * Math.min(all.filter(b => b.r === 5).length, Math.ceil(all.length / 4)) > C * max) for (let n = Math.ceil(C * max / 7); n >= 0; n--) { // aperçu : on remplit pile le nombre de lignes demandé
     l = all.slice(0, C * max - 3 * n); const five = l.filter(b => b.r === 5).slice(0, n); if (l.length + 3 * n === C * max && five.length === n && !holes(l, new Set(five), C)) return wallOf(l, new Set(five), C);
   }
@@ -138,7 +140,7 @@ function mosaic(all, max) {
   for (const n of tries) { const s = new Set(by.slice(0, n)), h = holes(l, s, C); if (h < low) { low = h; best = s; } if (!h) break; }
   return wallOf(l, best, C);
 }
-const wallOf = (l, big, C) => `<div class="bi bi-m" style="--n:${C}">${l.map(b => bk(b, `${cv(b)}${big.has(b) && b.r === 5 ? '<em>5 ★</em>' : ''}${seal(b)}`, big.has(b) ? 'big' : '')).join('')}</div>`;
+const wallOf = (l, big, C) => `<div class="bi bi-m" style="--n:${C}">${l.map(b => bk(b, `${cv(b)}${big.has(b) ? inPal() ? `<em>${since(b)} j</em>` : b.r === 5 ? '<em>5 ★</em>' : '' : ''}${seal(b)}`, big.has(b) ? 'big' : '')).join('')}</div>`;
 const carousel = l => `<div class="bi-c"><div class="rail" tabindex="0" aria-label="Livres, à faire glisser">${l.map(b => bk(b, cv(b) + seal(b), '', 'spin')).join('')}</div><div id="car"></div></div>`;
 /** Met le carrousel en volume et affiche le livre du centre */
 const STEP = 132; let shownBooks = [];
@@ -147,9 +149,9 @@ function spin() {
   const f = () => {
     q = 0; const at = s.scrollLeft / STEP, best = Math.max(0, Math.min(L.length - 1, Math.round(at)));
     L.forEach((e, i) => { const d = i - at, k = Math.abs(d); if (k > 4) { e.style.visibility = 'hidden'; return; } const a = Math.min(1, k); e.style.visibility = k > 2.6 ? 'hidden' : ''; e.style.transform = `translateX(${-Math.sign(d) * Math.max(0, k - 1) * 34}px) scale(${1 - a * .2}) rotateY(${-Math.max(-1, Math.min(1, d)) * 38}deg)`; e.style.zIndex = 20 - Math.round(k * 4); });
-    if (best === last) return; last = best; const b = shownBooks[best]; ui.at = b.id; $('#car').innerHTML = `<strong>${esc(b.t)}</strong><p>${esc(b.a)}</p>${b.st === 'pal' ? '<p>Dans la PAL</p>' : stars(b.r)}${b.medal ? `<button class="rn" data-act="relic" data-id="${esc(b.id)}">${G.medal(G.relic(b), b.medal)}${esc(G.relic(b).n)}</button>` : '<span class="rn no"></span>'}<p>${best + 1} sur ${L.length}</p>`;
+    if (best === last) return; last = best; const b = shownBooks[best]; ui.at = b.id; $('#car').innerHTML = `<strong>${esc(b.t)}</strong><p>${esc(b.a)}</p>${inPal() ? `<p>${[b.p && b.p + ' pages', since(b) && `attend depuis ${pl(since(b), 'jour')}`].filter(Boolean).join(' · ')}</p>${b.sum ? `<p class="bit">${esc(b.sum)}</p>` : ''}` : b.st === 'pal' ? '<p>Dans la PAL</p>' : stars(b.r)}${b.medal ? `<button class="rn" data-act="relic" data-id="${esc(b.id)}">${G.medal(G.relic(b), b.medal)}${esc(G.relic(b).n)}</button>` : inPal() ? '' : '<span class="rn no"></span>'}<p>${best + 1} sur ${L.length}</p>`;
   };
-  s.addEventListener('scroll', () => q ||= requestAnimationFrame(f), { passive: true }); s.scrollLeft = Math.max(0, shownBooks.findIndex(b => b.id === ui.at)) * STEP; f();
+  spin.show = () => { if (s.isConnected) { last = -1; f(); } }; s.addEventListener('scroll', () => q ||= requestAnimationFrame(f), { passive: true }); s.scrollLeft = Math.max(0, shownBooks.findIndex(b => b.id === ui.at)) * STEP; f();
 }
 /** Lectures mois par mois, de la plus récente à la plus ancienne */
 function journal(l, max = Infinity) {
@@ -161,7 +163,7 @@ function groups(l) { const m = new Map(); for (const b of l) { const k = norm(wh
 const mean = g => { const r = g.filter(b => b.r); return r.length ? dec((r.reduce((n, b) => n + b.r, 0) / r.length).toFixed(1)) : '–'; };
 const authors = (l, n) => groups(l).map(g => ({ g: g.sort((x, y) => (x.st === 'pal') - (y.st === 'pal') || (y.r || 0) - (x.r || 0)), n: surname(who(g[0].a)) })).sort((x, y) => x.n[0].localeCompare(y.n[0], 'fr') || x.n[1].localeCompare(y.n[1], 'fr')).slice(0, n).map(({ g, n }, i) => {
   const lu = g.filter(b => b.st !== 'pal').length, pal = g.length - lu;
-  return `<button class="au${lu ? '' : ' todo'}" data-act="author" data-v="${esc(g[0].a)}" style="${cyc('0152103240', i)}"><small>${esc(n[1])}</small><strong style="${fit(n[0], 20, 172)}">${esc(n[0])}</strong><em>${[lu && pl(lu, 'livre'), pal && pal + ' à lire'].filter(Boolean).join(' · ')}</em><span class="fan n${Math.min(3, g.length)}">${g.slice(0, 3).map(b => `<i class="${b.st === 'pal' ? 'todo' : ''}">${cv(b)}${seal(b)}</i>`).join('')}</span></button>`;
+  return `<button class="au${lu || inPal() ? '' : ' todo'}" data-act="author" data-v="${esc(g[0].a)}" style="${cyc('0152103240', i)}"><small>${esc(n[1])}</small><strong style="${fit(n[0], 20, 172)}">${esc(n[0])}</strong><em>${[lu && pl(lu, 'livre'), pal && pal + ' à lire'].filter(Boolean).join(' · ')}</em><span class="fan n${Math.min(3, g.length)}">${g.slice(0, 3).map(b => `<i class="${b.st === 'pal' && !inPal() ? 'todo' : ''}">${cv(b)}${seal(b)}</i>`).join('')}</span></button>`;
 }).join('');
 function library() {
   const q = norm(ui.q); let l = books.filter(b => b.st === 'lu' || (ui.view === 'auteurs' ? b.st === 'pal' || b.st === 'cours' : ui.pal && b.st === 'pal')).filter(b => norm(b.t + ' ' + b.a + ' ' + who(b.a)).includes(q));
@@ -169,12 +171,18 @@ function library() {
   if (!l.length) return `<div class="pad">${none(of('lu').length ? 'Aucun livre ne correspond.' : 'Aucun livre terminé pour l\'instant.')}</div>`;
   return draw(l);
 }
-const draw = (l, max) => { shownBooks = l; return { vitrine, accordeon: accordion, mosaique: mosaic, carrousel: carousel, journal, auteurs: () => `<div class="aus">${authors(l, max && 6)}</div>` }[ui.view](l, max); };
+const draw = (l, max, view = ui.view) => { shownBooks = l; return { vitrine, accordeon: accordion, mosaique: mosaic, carrousel: carousel, journal, auteurs: () => `<div class="aus">${authors(l, max && 6)}</div>` }[view](l, max); };
 /** Accueil : cinq lignes au plus, dans l'affichage choisi sur la page Biblio */
 const preview = () => draw(ui.view === 'auteurs' ? books.filter(b => b.st !== 'wish') : lus(), 5);
 const hue = b => { const [h, s, l] = flat(b); return s < 30 ? 400 + l : h; };
 
+const pile = l => `<div class="tower">${l.map((b, i) => { return `<button class="ly m${hash(b.t) % 4}" data-act="open" data-id="${esc(b.id)}" style="${cyc('0431524', i)};width:${64 + hash(b.id) % 25}%;height:${Math.round(34 + Math.min(1000, b.p || 300) / 26)}px;--x:${hash(b.t) % 9 - 4}%"><b>${esc(b.t)}</b><i>${b.added || b.date ? days(b.added || b.date) + ' j' : ''}</i></button>`; }).join('')}<div class="floor"></div></div>`;
 const DEMO = () => S.live ? '' : '<p class="mut" style="margin-top:16px">Livres, notes et reliques d\'exemple. Ce que tu modifies reste dans ce navigateur.</p>';
+const SHOW = [['vitrine', 'Vitrine', 'M3 20h18M5 20V9h5v11M14 20V5h5v15'], ['accordeon', 'Accordéon', 'M4 4v16M8 4v16M12 4h8v16h-8z'], ['mosaique', 'Mosaïque', 'M4 4h9v9H4zM16 4h4v4h-4zM16 11h4v4h-4zM4 16h4v4H4zM11 16h9v4h-9z'], ['carrousel', 'Carrousel', 'M8 4h8v16H8zM4 7v10M20 7v10'], ['journal', 'Journal', 'M6 4v16M10 5h10v5H10zM10 14h10v5H10z'], ['auteurs', 'Auteurs', '']];
+const HEAP = [['pile', 'PAL', 'M3 16h18v4H3zM5 11h15v4H5zM3 6h16v4H3z'], ...['mosaique', 'carrousel', 'auteurs'].map(k => SHOW.find(x => x[0] === k))];
+const bar = (L, on, act) => `<div class="switch${L.length < 6 ? ' few' : ''}" role="group" aria-label="Affichage">${L.map(([v, t, d]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>`;
+/** Change d'affichage ; si la barre est collée en haut, la nouvelle vue s'ouvre à son début */
+function swap(k, key, v) { ui[k] = v; try { localStorage.setItem(key, v); } catch { } const top = () => parseFloat(getComputedStyle($('.switch')).top), up = $('.switch')?.getBoundingClientRect().top <= top() + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - top()); }
 const V = {
   accueil() {
     if (!of('lu').length && !of('cours').length) return `<section class="hm hello"><div class="gc">${CATALOG.filter(c => c.v).slice(0, 9).map(cv).join('')}</div><h1>L'étagère est à toi</h1><p>Commence par le dernier livre que tu as aimé. Trois ou quatre notes suffisent pour lancer les recommandations et les quiz.</p>${addBtn('Ajouter mon premier livre')}<button class="btn alt" data-act="add" data-v="kindle">Importer depuis mon Kindle</button></section>`;
@@ -185,14 +193,14 @@ const V = {
   biblio() {
     const lu = of('lu'), won = lu.filter(b => b.medal).length;
     return `<header class="ttl"><h1>Bibliothèque</h1><p>${lu.length ? `${pl(lu.length, 'livre')}${won ? `, ${pl(won, 'relique')}` : ''}` : 'Rien de terminé pour l\'instant'}</p></header>
-    <section class="lib"><div class="switch" role="group" aria-label="Affichage">${[['vitrine', 'Vitrine', 'M3 20h18M5 20V9h5v11M14 20V5h5v15'], ['accordeon', 'Accordéon', 'M4 4v16M8 4v16M12 4h8v16h-8z'], ['mosaique', 'Mosaïque', 'M4 4h9v9H4zM16 4h4v4h-4zM16 11h4v4h-4zM4 16h4v4H4zM11 16h9v4h-9z'], ['carrousel', 'Carrousel', 'M8 4h8v16H8zM4 7v10M20 7v10'], ['journal', 'Journal', 'M6 4v16M10 5h10v5H10zM10 14h10v5H10z'], ['auteurs', 'Auteurs', '']].map(([v, t, d]) => `<button data-act="view" data-v="${v}" aria-pressed="${ui.view === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>
+    <section class="lib">${bar(SHOW, ui.view, 'view')}
     <div class="libh"><span>${ui.view === 'auteurs' ? 'Par nom de famille' : ui.view === 'journal' ? 'Mois par mois' : { date: 'Les plus récents', note: 'Les mieux notés', titre: 'De A à Z', couleur: 'Par couleur' }[ui.sort]}</span><button data-act="find" aria-pressed="${ui.find}">${I.find}Filtrer</button></div>
     ${ui.find ? `<div class="pad stack"><input id="q" type="search" placeholder="Titre ou auteur" aria-label="Filtrer" value="${esc(ui.q)}">${ui.view === 'auteurs' ? '' : (ui.view === 'journal' ? '' : chips('sort', [['date', 'Récents'], ['note', 'Mieux notés'], ['titre', 'A à Z'], ['couleur', 'Par couleur']], ui.sort)) + chips('withpal', [['', 'Lus seulement'], ['1', 'Avec la PAL en gris']], ui.pal ? '1' : '')}</div>` : ''}<div id="list">${library()}</div></section>`;
   },
   pal() {
     const l = of('pal'), d = diet(books), n = recommend(books, [...CATALOG, ...ui.found], meta.no).length;
     return `<header class="ttl"><h1>Pile à lire</h1><p>${l.length ? `${pl(l.length, 'livre')}, ${l.reduce((n, b) => n + (b.p || 0), 0).toLocaleString('fr-FR')} pages` : 'Rien en attente'}</p></header>
-    ${l.length ? `<div class="tower">${l.map((b, i) => { return `<button class="ly m${hash(b.t) % 4}" data-act="open" data-id="${esc(b.id)}" style="${cyc('0431524', i)};width:${64 + hash(b.id) % 25}%;height:${Math.round(34 + Math.min(1000, b.p || 300) / 26)}px;--x:${hash(b.t) % 9 - 4}%"><b>${esc(b.t)}</b><i>${b.added || b.date ? days(b.added || b.date) + ' j' : ''}</i></button>`; }).join('')}<div class="floor"></div></div>` : `<div class="pad">${none('Remplis la pile avec les recommandations ou une recherche.', addBtn())}</div>`}
+    ${l.length ? `<section class="lib${ui.pile === 'pile' ? '' : ' large'}">${bar(HEAP, ui.pile, 'pile')}<div id="list">${ui.pile === 'pile' ? pile(l) : draw(l, undefined, ui.pile)}</div></section>` : `<div class="pad">${none('Remplis la pile avec les recommandations ou une recherche.', addBtn())}</div>`}
     <section class="pad acts2">${l.length ? `<button class="act" data-act="oracle" style="${tone(0)}">${M.oracle}<strong>L'oracle</strong><span>Une envie, un temps de lecture, il choisit</span></button><button class="act" data-act="blind" style="${tone(3)}">${M.blind}<strong>À l'aveugle</strong><span>Trois indices, un paquet à ouvrir</span></button>` : ''}
     ${n ? `<button class="act long" data-act="deck" style="${tone(1)}"><strong>Pour toi</strong><span>${pl(n, 'livre')} choisis d'après tes notes</span><span class="trip">${recommend(books, [...CATALOG, ...ui.found], meta.no).slice(0, 3).map(b => `<i>${cv(b)}</i>`).join('')}</span></button>` : ''}</section><section class="pad">
     <div class="card stack"><h2>Régime PAL</h2><div class="gauge"><i style="width:${Math.min(100, (d.months ?? 0) / 18 * 100)}%"></i></div><p><b class="n">${d.months ?? '?'} mois</b> pour tout lire à ton rythme (${pl(d.read, 'livre')} en un an).</p><p>${d.months == null ? 'Termine un livre pour lancer le calcul.' : d.months > 9 ? 'Stop aux achats : finis-en deux avant le prochain.' : `Tu peux encore en acheter ${Math.max(1, Math.floor((9 - d.months) * d.read / 12))} sans dépasser neuf mois d'attente.`}</p></div></section>`;
@@ -298,6 +306,7 @@ function book(id) {
   <div class="seg4">${Object.entries(ST).map(([k, l]) => `<button data-act="st" data-v="${k}" aria-pressed="${b.st === k}">${l}</button>`).join('')}</div>
   ${b.st === 'cours' ? `<div class="card stack"><div class="prog"><b id="pcv">${pct(b)}</b>%</div><input type="range" id="f-pcr" min="0" max="100" value="${pct(b)}" aria-label="Progression en pourcentage, comme sur le Kindle"><div class="row"><label style="flex:1">% du Kindle<input type="number" inputmode="numeric" id="f-pc" data-f="pc" min="0" max="100" value="${pct(b)}"></label><label style="flex:1">ou page<input type="number" inputmode="numeric" id="f-page" data-f="page" min="0" value="${b.page || 0}"></label></div><button class="btn" data-act="st" data-v="lu">J'ai fini !</button></div>` : ''}
   ${b.st === 'lu' ? `<button class="rq" data-act="${b.medal || G.locked(b) ? 'relic' : 'quiz'}" data-id="${esc(b.id)}">${G.medal(r, b.medal)}<span><strong>${b.medal ? esc(r.n) : 'Une relique t\'attend'}</strong>${b.medal ? `Relique en ${G.METAL[b.medal].toLowerCase()}` : G.locked(b) ? `Quiz fermé, encore ${pl(G.locked(b), 'jour')}` : 'Cinq questions sur ce livre, trois bonnes réponses'}</span></button>` : ''}
+  <section class="sum" id="sum">${sumBox(b)}</section>
   ${b.st === 'wish' ? `<div class="card stack"><label>Envie<select id="f-prio" data-f="prio">${[3, 2, 1].map(n => `<option value="${n}"${(b.prio || 1) === n ? ' selected' : ''}>${PRIO[n]}</option>`).join('')}</select></label><label>Précision pour qui l'offre<input id="f-wn" data-f="wn" maxlength="120" value="${esc(b.wn || '')}" placeholder="Édition, format…"></label><label>Lien exact de la fiche Cultura (facultatif)<input type="url" id="f-cultura" data-f="cultura" value="${esc(b.cultura || '')}" placeholder="https://www.cultura.com/p-…"></label></div>` : ''}
   <a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">${isCultura(b.cultura) ? 'Voir la fiche Cultura' : 'Chercher sur Cultura'}</a>
   <label>Mes impressions<textarea id="f-note" data-f="note" placeholder="Ce que tu en retiens">${esc(b.note || '')}</textarea></label>
@@ -307,12 +316,43 @@ function book(id) {
   <details><summary>Capsule temporelle</summary><div>${cap ? open ? `<blockquote>${esc(cap.text)}</blockquote><button class="btn alt" data-act="rmcap">En écrire une autre</button>` : `<p>Scellée jusqu'au ${fr(cap.open)}.</p>` : '<p>Un mot à toi-même sur ce livre. Il se rouvre dans un an.</p><textarea id="f-cap" aria-label="Message de la capsule"></textarea><button class="btn alt" data-act="seal">Sceller pour un an</button>'}</div></details>
   ${b.st === 'lu' ? `<details><summary>Date de lecture</summary><div><input type="date" id="f-date" data-f="date" aria-label="Lu le" value="${esc(b.date || '')}" max="${today()}"></div></details>` : ''}</div>
   <button class="lk" data-act="del">Supprimer ce livre</button></div>`, 'full');
+  if (LIVE && !b.sum && !telling.has(id) && !(b.sx > Date.now())) { tell(id); sumShow(id); }
 }
 const drop = (t, k) => `<label class="drop" data-drop="${k}"><strong>${t}</strong><span class="mut">Un fichier .epub, 20 Mo maximum</span><input type="file" id="epub-${k}" data-epub="${k}" accept=".epub,application/epub+zip" class="vh"></label>`;
 function author(a) {
   const mine = books.filter(b => norm(who(b.a)) === norm(who(a))), left = CATALOG.filter(c => norm(who(c.a)) === norm(who(a)) && !books.some(b => owned(b, c))), c = G.country(a, meta.pays);
   if (!mine.length) return;
   show(`<div class="ah" style="${tint(mine[0])}"><h1>${esc(who(a))}</h1><p>${[c, pl(mine.filter(b => b.st === 'lu').length, 'livre lu'), mean(mine) + ' ★'].filter(Boolean).join(' · ')}</p></div><div class="bd stack"><div class="posters d3">${mine.map(b => `<button class="po" data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}${b.st === 'lu' ? stars(b.r) : `<span class="mut">${ST[b.st]}</span>`}</button>`).join('')}</div>${left.length ? `<h2>Pas encore chez toi</h2><div class="posters d3">${left.map(b => `<button class="po" data-act="take" data-id="${esc(b.id)}" data-st="pal" aria-label="Ajouter ${esc(b.t)} à la PAL">${cv(b)}<span class="mut">+ PAL</span></button>`).join('')}</div>` : ''}</div>`, 'full');
+}
+
+/* ---------- résumé de l'éditeur (4e de couverture) ---------- */
+const telling = new Set();
+function sumBox(b, edit) {
+  if (edit) return `<h2>Résumé</h2><div id="ocrs"></div><label class="btn alt">${I.cam}Photographier le dos du livre<input type="file" id="shots" accept="image/*" capture="environment" class="vh"></label><textarea id="f-sum" aria-label="Résumé" maxlength="4000" placeholder="Ou recopie le résumé">${esc(b.sum || '')}</textarea><button class="btn" data-act="sumsave">Enregistrer le résumé</button>`;
+  if (b.sum) return `<h2>Résumé<button class="lk" data-act="sumedit">Modifier</button></h2><p class="blurb${b.sum.length > 260 ? ' cut' : ''}">${esc(b.sum)}</p>${b.sum.length > 260 ? '<button class="lk" data-act="summore">Lire la suite</button>' : ''}`;
+  if (telling.has(b.id)) return '<h2>Résumé</h2><p class="mut">Je cherche le résumé de l\'éditeur…</p>';
+  return `<h2>Résumé<button class="lk" data-act="sumedit">Ajouter</button></h2><p class="mut">${LIVE ? 'Pas encore trouvé en ligne. Tu peux photographier le dos du livre.' : 'En ligne, le résumé de l\'éditeur s\'affiche ici tout seul.'}</p>`;
+}
+const sumShow = id => { if (sheet.open && ui.id === id && $('#sum') && !$('#f-sum')) $('#sum').innerHTML = sumBox(get(id)); if (inPal() && ui.at === id && get(id)?.sum) spin.show?.(); };
+/** Cherche le résumé d'un livre et le garde avec lui. Rend false si les sources n'ont pas répondu. */
+async function tell(id) {
+  let b = get(id); if (!b || b.sum || telling.has(id) || !LIVE) return true; const k = b.t + '|' + b.a; telling.add(id); let up = false, sum = '', l = [];
+  try {
+    l = await seek(b); up = l.ok; sum = blurb(l, b, G.sameStory);
+    if (!sum && b.epub) try { const f = await S.getEpub(id), d = f && plain((await readEpub(await f.arrayBuffer())).d); if (d && d.length > 119 && isFr(d)) sum = d.slice(0, 4000); } catch { }
+  } catch { } finally { telling.delete(id); }
+  b = get(id); if (!b || !ready) return up; if (!b.sum && k === b.t + '|' + b.a && (sum || up)) { if (sum) { b.sum = sum; delete b.sx; } else b.sx = Date.now() + (l.all ? 14 : 1) * 864e5; save(b); }
+  sumShow(id); return up || !!sum;
+}
+/** Remplit les résumés manquants un par un, la PAL d'abord, sans saturer les sources */
+async function tales() {
+  if (tales.on || !ready || !LIVE) return; tales.on = true; const tried = tales.tried ||= new Set(); let down = 0;
+  try { for (let b; (b = books.filter(b => !b.sum && !(b.sx > Date.now()) && !tried.has(b.id)).sort((x, y) => (y.st === 'pal') - (x.st === 'pal') || (y.st === 'cours') - (x.st === 'cours'))[0]);) { tried.add(b.id); if (await tell(b.id)) down = 0; else { tried.delete(b.id); if (++down > 3) return; } await new Promise(r => setTimeout(r, (tales.gap || 6000) * (down + 1))); } } finally { tales.on = false; }
+}
+async function backPhoto(f) {
+  const id = ui.id; if (!f || !$('#ocrs')) return; $('#ocrs').innerHTML = '<p>Lecture du dos du livre…</p><div class="bar"><i id="ocrp" style="width:5%"></i></div>'; let m = 'Je n\'ai pas trouvé de texte. Cadre bien à plat, avec de la lumière.';
+  try { const O = await import('./ocr.js'), l = O.phrases(await O.read(f, p => { if ($('#ocrp')) $('#ocrp').style.width = p * 100 + '%'; })); if (ui.id !== id || !$('#f-sum')) return; if (l.length) { $('#f-sum').value = l.join(' ').slice(0, 4000); m = 'Relis et enlève ce qui dépasse, puis enregistre.'; } } catch { m = 'La lecture de photo ne marche pas ici. Recopie le résumé à la main.'; }
+  if (ui.id === id && $('#ocrs')) $('#ocrs').innerHTML = `<p>${m}</p>`;
 }
 
 /* ---------- PAL : oracle, aveugle, recommandations ---------- */
@@ -342,7 +382,7 @@ function sw(v) {
 
 /* ---------- jeux ---------- */
 let qz;
-const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien)|à peu près combien de pages/, plotOf = async b => LIVE ? (await plots(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
+const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien)|à peu près combien de pages/, told = new Map(), seek = b => { const k = b.t + '|' + b.a + '|' + b.isbn; if (!told.has(k)) { const p = plots(b); told.set(k, p); p.then(l => l.ok || told.delete(k), () => told.delete(k)); if (told.size > 40) told.delete(told.keys().next().value); } return told.get(k); }, plotOf = async b => LIVE ? (await seek(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
 /** Donne à chaque livre un objet tiré de son histoire. Le résumé se cherche doucement, en arrière-plan. */
 let forging = false;
 async function forge() {
@@ -460,8 +500,8 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'fiche') return; e.preventDefault(); const v = i => $('#e-' + i).value.trim(), num = i => +v(i) || null, l = neat(v('l').replace(/,/g, ' ').trim()), f = neat(v('f').replace(/,/g, ' ').trim()), more = $('#e-m') ? v('m') : '', o = { t: v('t'), a: [(f + ' ' + l).trim(), more].filter(Boolean).join(', '), nf: l, y: num('y'), p: num('p') }; if (!o.t || !l) return toast('Il faut un titre et un auteur.');
   const b = ui.neu || cur(), moved = b.y !== o.y && o.y; if (!b) return;
   if (ui.neu) { const h = books.find(x => same(x, { ...b, ...o })); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...b, ...o, ...(moved ? { fy: 2 } : {}) }, v('s')); ui.neu = null; render(true); toast(`Ajouté : ${ST[n.st]}`); return book(n.id); }
-  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qa; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
-  Object.assign(b, o); if (moved) b.fy = 2; upd(b); toast('Fiche enregistrée.'); setTimeout(forge, 300); setTimeout(dates, 600);
+  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qa; delete b.qz; delete b.fy; if (!b.sm) delete b.sum; delete b.sx; tales.tried?.delete(b.id); forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
+  Object.assign(b, o); if (moved) b.fy = 2; upd(b); toast('Fiche enregistrée.'); setTimeout(tales, 900); setTimeout(forge, 300); setTimeout(dates, 600);
 });
 const resHtml = () => results.length ? results.map(hit).join('') : sq ? `<p>Aucun résultat${S.live ? '' : ' dans le petit catalogue de la démo. En ligne, la recherche couvrira des millions de livres'}.</p><button class="btn alt" data-act="mode" data-v="manual">L'ajouter à la main</button>` : `<div class="posters d4">${CATALOG.filter(c => c.col && !books.some(b => same(b, c))).slice(0, 12).map(b => `<button class="po" data-act="sugg" data-v="${esc(b.t)}" aria-label="${esc(b.t)}">${cv(b)}</button>`).join('')}</div>`;
 async function search(q) {
@@ -582,8 +622,8 @@ function put(b, st) { const n = { ...b, st, date: today(), added: today() }; del
 async function epub(file, k) {
   if (!file) return; if (!/\.epub$/i.test(file.name)) return toast('Il me faut un fichier .epub.'); if (file.size > 20e6) return toast('Fichier trop lourd : 20 Mo maximum.');
   toast('Lecture de l\'EPUB…'); let b = k === 'one' ? get(ui.id) : null;
-  if (!b) { let m; try { m = await readEpub(await file.arrayBuffer()); } catch { return toast('Ce fichier n\'est pas un EPUB lisible.'); } const o = { ...m, t: m.t || file.name.replace(/\.epub$/i, ''), a: m.a || 'Auteur inconnu' }, c = CATALOG.find(x => same(x, o)); b = books.find(x => same(x, o)) || put({ ...c, id: 'e-' + slug(o.t + ' ' + o.a) + '-' + Date.now().toString(36), g: c?.g || [], ...o }, 'pal'); }
-  try { await S.putEpub(b.id, file); novels.delete(b.id); delete b.qa; delete b.inc; openings.no?.delete(b.id); forge.tried?.delete(b.id); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id); forge(); openings();
+  if (!b) { let m; try { m = await readEpub(await file.arrayBuffer()); } catch { return toast('Ce fichier n\'est pas un EPUB lisible.'); } const { d, ...n } = m; if (d && isFr(d) && plain(d).length > 119) n.sum = plain(d).slice(0, 4000); const o = { ...n, t: m.t || file.name.replace(/\.epub$/i, ''), a: m.a || 'Auteur inconnu' }, c = CATALOG.find(x => same(x, o)); b = books.find(x => same(x, o)) || put({ ...c, id: 'e-' + slug(o.t + ' ' + o.a) + '-' + Date.now().toString(36), g: c?.g || [], ...o }, 'pal'); }
+  try { await S.putEpub(b.id, file); novels.delete(b.id); delete b.qa; delete b.inc; openings.no?.delete(b.id); forge.tried?.delete(b.id); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id); forge(); openings(); tales();
 }
 async function kindle(file) {
   if (!file) return; const l = clippings(await file.text()); if (!l.length) return toast('Je ne reconnais pas ce fichier.'); let neu = 0, q = 0;
@@ -611,7 +651,7 @@ const A = {
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
   spine: (d, el) => { if (el.classList.contains('on')) return book(d.id); const o = el.parentElement.querySelector('.on'); if (o) { o.classList.remove('on'); ui.open.delete(o.dataset.id); } el.classList.add('on'); ui.open.add(d.id); },
   spin: (d, el) => { if (ui.at === d.id) return book(d.id); el.parentElement.scrollTo({ left: [...el.parentElement.children].indexOf(el) * STEP, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } const s = $('.switch'), up = s && s.getBoundingClientRect().top <= parseFloat(getComputedStyle(s).top) + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - parseFloat(getComputedStyle($('.switch')).top)); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
+  view: d => swap('view', VIEW, d.v), pile: d => swap('pile', PILE, d.v), find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, metal: d => { ui.metal = +d.v; render(true); $(`.pod [data-v="${d.v}"]`)?.focus({ preventScroll: true }); }, hunt: () => { ui.hunt = !ui.hunt; }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
   oracle: () => { ui.pick = null; oracle(); }, mood: d => { ui.mood = d.v; ui.pick = null; oracle(); }, draw: () => { const b = drawFrom(); oracle(); if (!b) return; const c = $('.cards3'); c.classList.add('mix'); setTimeout(() => $('.cards3') && oracle(b), 900); }, blind,
   tear: (d, el) => { el.classList.add('torn'); const b = get(d.id); $('#bl').innerHTML = `<strong>${esc(b.t)}</strong><br>${esc(b.a)}<br><button class="btn" data-act="start" data-id="${esc(b.id)}" style="margin-top:12px">Je commence</button>`; }, deck: () => deck(true), sw: d => sw(d.v),
   start: d => { const b = get(d.id); b.st = 'cours'; b.added ||= b.date; b.page = 0; delete b.pc; b.date = today(); save(b); sheet.close(); location.hash = 'accueil'; render(); toast('Bonne lecture !'); },
@@ -627,6 +667,7 @@ const A = {
   quotes: () => list('Mes citations', books.flatMap(b => (b.quotes || []).map(q => `<button class="cit" data-act="open" data-id="${esc(b.id)}" style="${tint(b)}">${esc(q)}<span>${esc(b.t)}</span></button>`)), 'Ouvre un livre pour photographier une page ou recopier un passage.'),
   epubs: () => list('Mes EPUB', [...books.filter(b => b.epub).map(b => `<div class="hit"><button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}</button><div><strong>${esc(b.t)}</strong><span class="mut">${dec((b.epub.size / 1e6).toFixed(1))} Mo</span></div></div>`), '<button class="btn" data-act="add" data-v="epub">Déposer un EPUB</button>'], ''),
   back: d => { const b = get(d.id); delete b.loan; save(b); render(true); ui.id === b.id && $('.bh') ? book(b.id) : A.loans(); toast('Bon retour à la maison.'); }, lend: () => { const b = cur(), to = $('#f-loan').value.trim(); if (!to) return toast('À qui le prêtes-tu ?'); b.loan = { to, since: today() }; upd(b); toast('Noté.'); },
+  sumedit: () => { $('#sum').innerHTML = sumBox(cur(), true); }, summore: () => { $('.blurb').classList.remove('cut'); $('[data-act=summore]').remove(); }, sumsave: () => { const b = cur(), v = $('#f-sum').value.trim(); if (v) { b.sum = v; b.sm = 1; } else { delete b.sum; delete b.sm; } delete b.sx; save(b); $('#sum').innerHTML = sumBox(b); toast(v ? 'Résumé enregistré.' : 'Résumé retiré.'); },
   addq: () => { const b = cur(), q = $('#f-q').value.trim(); if (!q) return toast('Écris ou photographie un passage.'); b.quotes = [...(b.quotes || []), q]; ui.fold = 'q'; upd(b); toast('Citation gardée.'); }, rmq: d => { const b = cur(); b.quotes.splice(+d.v, 1); ui.fold = 'q'; upd(b); }, phr: (d, el) => { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); $('#f-q').value = [...document.querySelectorAll('.phr [aria-pressed=true]')].map(e => e.textContent).join(' '); },
   seal: () => { const b = cur(), text = $('#f-cap').value.trim(); if (!text) return; const y = today(); b.capsule = { text, open: (+y.slice(0, 4) + 1) + (y.slice(4) === '-02-29' ? '-03-01' : y.slice(4)) }; upd(b); toast('Scellée. À dans un an.'); }, rmcap: () => { const b = cur(); delete b.capsule; upd(b); },
   del: (d, el) => { if (!el.dataset.ok) { el.dataset.ok = 1; el.textContent = 'Confirmer la suppression'; return; } const b = cur(); if (b.epub) S.delEpub(b.id).catch(() => { }); if (b.shot) S.delEpub('cov-' + b.id).catch(() => { }); S.del(b.id); if (S.live) books = books.filter(x => x !== b); else S.open(x => books = x); if (b.st === 'wish') publish(); sheet.close(); render(true); toast('Livre supprimé.'); },
@@ -645,7 +686,7 @@ document.addEventListener('input', e => { const t = e.target; if (t.id === 'wq')
 document.addEventListener('change', async e => {
   const t = e.target, f = t.id === 'f-pcr' ? 'pc' : t.dataset.f;
   if (t.id === 'name') { setMeta({ name: t.value.trim() || 'Moi' }); publish(); toast('Enregistré.'); } if (t.dataset.pays && t.value) { setMeta({ pays: { ...meta.pays, [t.dataset.pays]: t.value } }); render(true); toast('Tampon ajouté.'); }
-  if (t.id === 'clip') kindle(t.files[0]); if (t.id === 'shotq') pagePhoto(t.files[0]); if (t.dataset.cover) photo(t.files[0], t.dataset.cover); if (t.dataset.epub) epub(t.files[0], t.dataset.epub);
+  if (t.id === 'clip') kindle(t.files[0]); if (t.id === 'shotq') pagePhoto(t.files[0]); if (t.id === 'shots') backPhoto(t.files[0]); if (t.dataset.cover) photo(t.files[0], t.dataset.cover); if (t.dataset.epub) epub(t.files[0], t.dataset.epub);
   if (t.id === 'shot' && t.files[0]) { try { const im = await createImageBitmap(t.files[0]), r = await decode(im, im.width, im.height); r ? code(r) : toast('Aucun code-barres lisible sur cette photo.'); } catch { toast('Photo illisible.'); } }
   if (!f) return; const b = cur(); if (!b) return; if (f === 'cultura' && t.value && !isCultura(t.value.trim())) return toast('Il faut un lien https://www.cultura.com/…');
   if (f === 'pc') { b.pc = Math.min(100, Math.max(0, +t.value || 0)); if (b.p) b.page = Math.round(b.pc * b.p / 100); } else if (f === 'page') { b.page = Math.max(0, +t.value || 0); delete b.pc; } else b[f] = f === 'prio' ? +t.value : t.value.trim();
@@ -656,11 +697,11 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
 sheet.addEventListener('close', () => { stopCam(); ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { if (sheet.open) sheet.close(); render(); });
 desk.addEventListener('change', () => { if (ready && !location.hash.startsWith('#w-')) render(true); });
 sheet.addEventListener('pointerdown', e => { if (!desk.matches || e.target !== sheet) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) A.close(); });
-let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
+let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio|pal/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); cheer(); window.boot?.ready(); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); cheer(); window.boot?.ready(); },
     msg => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = `<section class="gate"><img src="icon.svg" alt=""><h1>Mootybrary</h1><p>${msg ? esc(msg) : 'Ma bibliothèque, ma pile à lire, mes reliques.'}</p><button class="btn" data-act="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M22 12.200c0-.7-.1-1.400-.2-2H12v3.900h5.600a4.800 4.800 0 0 1-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34a853" d="M12 22.400c2.800 0 5.200-.9 6.900-2.600l-3.400-2.600a6.300 6.300 0 0 1-9.400-3.300H2.600v2.700A10.400 10.400 0 0 0 12 22.400z"/><path fill="#fbbc05" d="M6.100 13.900a6.200 6.200 0 0 1 0-3.900V7.300H2.600a10.400 10.400 0 0 0 0 9.300z"/><path fill="#ea4335" d="M12 5.700c1.500 0 2.900.5 4 1.600l3-3A10.400 10.400 0 0 0 2.600 7.300L6.100 10A6.200 6.200 0 0 1 12 5.700z"/></svg>Continuer avec Google</button>${msg ? '<button class="btn alt" data-act="logout">Changer de compte</button>' : ''}<small>${S.live ? 'Accès réservé à un seul compte.' : 'Démo : ce bouton simule la connexion et ouvre une bibliothèque d\'exemple.'}</small><div class="gs" aria-hidden="true">${[92, 118, 80, 128, 104, 70, 122, 96, 112].map((h, i) => `<i style="height:${h}px;background:${['#7c55d3', '#e3d7fa', 'var(--p)', '#bda4f3', '#fff', '#54349f', '#7c55d3', 'var(--p)', '#bda4f3'][i]}"></i>`).join('')}</div></section>`; });
 })();
