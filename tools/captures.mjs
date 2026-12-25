@@ -69,7 +69,7 @@ const S = {
   duel: ['jouer', [act('duel'), wait(200), async p => { for (let i = 0; i < 4; i++) { await p.locator('.duel button').first().click(); await p.waitForTimeout(600); } }], [], 780],
   passeport: ['jouer', [h2('Passeport', 30)], [], 522],
   trophees: ['jouer', [h2('Trophées', 30)], [], 662],
-  envies: ['souhaits', [], ['[data-act="copy"]', '.share a', '.wl .hr', '.wl a.btn', '[data-act="bought"]'], 780],
+  envies: ['souhaits', [], ['[data-act="share"]', '.share a', '.wl .hr', '.wl a.btn', '[data-act="bought"]'], 780],
   souhait: ['souhaits', [open('L\'Éveil du Léviathan'), to('#sum', 70)], ['#f-prio', '#f-wn', '#f-cultura'], 700],
   proches: ['w-mooty', [wait(400), p => p.evaluate(() => scrollTo(0, 130))], ['[data-act="reserve"]', '.resv'], 780],
   compte: ['compte', [], ['#vol-reglages', '#vol-stats', '#vol-retro', '[data-act="aide"]', '#vol-sortie'], 620],
