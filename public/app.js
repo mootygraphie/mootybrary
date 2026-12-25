@@ -123,11 +123,11 @@ const V = {
     <div class="card stack"><h2>Régime PAL</h2><div class="gauge"><i style="width:${Math.min(100, (d.months ?? 0) / 18 * 100)}%"></i></div><p><b class="n">${d.months ?? '?'} mois</b> pour tout lire à ton rythme (${pl(d.read, 'livre')} en un an).</p><p>${d.months == null ? 'Termine un livre pour lancer le calcul.' : d.months > 9 ? 'Stop aux achats : finis-en deux avant le prochain.' : `Tu peux encore en acheter ${Math.max(1, Math.floor((9 - d.months) * d.read / 12))} sans dépasser neuf mois d'attente.`}</p></div></section>`;
   },
   jouer() {
-    const L = G.level(books, meta), lu = lus(), todo = lu.filter(b => !b.medal), done = (meta.days || []).at(-1) === today(), read = new Map(lu.filter(G.crafted).map(b => [G.crafted(b), b])), D = G.defis(books, meta), T = G.trophies(books, meta);
-    const extra = lu.filter(b => !G.RELICS.includes(G.crafted(b))), all = [...G.RELICS.map(r => [r, read.get(r)]), ...extra.map(b => [G.relic(b), b])].sort((a, b) => (b[1]?.medal || (b[1] ? .5 : 0)) - (a[1]?.medal || (a[1] ? .5 : 0)));
+    const L = G.level(books, meta), lu = lus(), done = (meta.days || []).at(-1) === today(), read = new Map(lu.filter(G.crafted).map(b => [G.crafted(b), b])), D = G.defis(books, meta), T = G.trophies(books, meta);
+    const extra = lu.filter(b => !G.RELICS.includes(G.crafted(b)) && (b.medal || playable(b) || G.locked(b))), all = [...G.RELICS.map(r => [r, read.get(r)]), ...extra.map(b => [G.relic(b), b])].sort((a, b) => (b[1]?.medal || (b[1] ? .5 : 0)) - (a[1]?.medal || (a[1] ? .5 : 0)));
     return `<header class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h1>${esc(L.name)}</h1><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></header>
     <section class="pad stack o1"><button class="act long daily" data-act="daily" style="${tone(3)}"><strong>${done ? 'Quiz du jour joué' : 'Quiz du jour'}</strong><span>${lu.length ? done ? 'Rejoue pour t\'entraîner, la série est sauvée.' : 'Cinq questions sur les livres que tu as lus.' : 'Termine un livre pour débloquer les questions.'}</span><b class="flame">${meta.streak || 0}<small>${(meta.streak || 0) > 1 ? 'jours' : 'jour'}</small></b></button></section>
-    ${todo.length ? `<section class="pad o2 full"><h2>Reliques à gagner</h2><p class="mut">Trois bonnes réponses sur cinq la débloquent. Ensuite, une semaine d'attente avant de retenter, sauf si tu as l'or.</p><div class="reel win">${todo.map(b => `<button data-act="quiz" data-id="${esc(b.id)}" class="${G.locked(b) ? 'shut' : ''}">${cv(b)}<span class="lock">${G.locked(b) ? M.lock : G.medal(G.relic(b), 0)}</span><span>${G.locked(b) ? `Dans ${G.locked(b)} j` : b.qz ? 'Reprendre' : 'Jouer'}</span></button>`).join('')}</div></section>` : ''}
+    ${towin(lu)}
     <section class="pad o3 full"><h2>Mes reliques <span>${lu.filter(b => b.medal).length} / ${all.length}</span></h2><div class="album">${all.map(([r, b]) => b ? `<button data-act="relic" data-id="${esc(b.id)}">${G.medal(r, b.medal)}<span>${b.medal ? esc(r.n) : 'À gagner'}</span></button>` : `<button class="off" data-act="hint" data-v="${esc(r.t)}">${G.medal(r, 0)}<span>?</span></button>`).join('')}</div></section>
     <section class="pad o4"><h2>Défis du mois <span>${D.filter(d => d.ok).length} / ${D.length}</span></h2><ul class="defis">${D.map(d => `<li class="${d.ok ? 'ok' : ''}"><i>★</i><span>${esc(d.n)}</span><b>${d.v}/${d.m}</b></li>`).join('')}</ul></section>
     <section class="pad stack o1 rt"><button class="act long" data-act="duel" style="${tone(0)}">${M.duel}<strong>Duel de livres</strong><span>Deux entrent, un seul sort. Ton vrai top se dessine.</span></button></section>
@@ -140,6 +140,18 @@ const V = {
     <div class="wl pad">${l.map(b => `<article style="${tint(b)}"><button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}</button><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a><button class="btn" data-act="bought" data-id="${esc(b.id)}">Je l'ai</button></div></div></article>`).join('') || none('Aucune envie pour l\'instant.', addBtn())}</div>`;
   }
 };
+/** Un quiz existe : écrit, commencé, ou trouvé en ligne ou dans l'EPUB (b.qa : 1 oui, -date non, à revérifier après cette date) */
+const playable = b => !!G.written(b) || b.qa === 1 || !!b.qz, unsure = b => b.st === 'lu' && !G.written(b) && (!b.qa || b.qa < 0 && -b.qa < Date.now());
+function towin(lu) {
+  const all = lu.filter(b => !b.medal), lost = all.filter(b => G.locked(b)).sort((a, b) => G.locked(a) - G.locked(b)), go = all.filter(b => !G.locked(b) && playable(b)), wait = LIVE ? all.filter(b => !playable(b) && !G.locked(b) && !b.qa).length : 0; if (!all.length) return '';
+  const row = b => `<li><button data-act="relic" data-id="${esc(b.id)}">${cv(b)}<span><strong>${esc(b.t)}</strong>${esc(neat(b.a))}</span><b>${G.locked(b)}<small>${G.locked(b) > 1 ? 'jours' : 'jour'}</small></b></button></li>`;
+  return `${go.length || wait ? `<section class="pad o2 full"><h2>Reliques à gagner <span>${go.length}</span></h2><p class="mut">Trois bonnes réponses sur cinq la débloquent.</p>${go.length > 6 ? `<div class="stack seek"><input id="wq" type="search" placeholder="Titre ou auteur" aria-label="Chercher un quiz" value="${esc(ui.wq || '')}">${chips('wsort', [['date', 'Récents'], ['titre', 'A à Z'], ['auteur', 'Par auteur']], ui.wsort || 'date')}</div>` : ''}<div id="win">${winners(go)}</div>${wait ? `<p class="mut">Je cherche encore l'histoire de ${pl(wait, 'livre')}. ${wait > 1 ? 'Leurs quiz arriveront' : 'Son quiz arrivera'} ici si je la trouve.</p>` : ''}</section>` : ''}
+    ${lost.length ? `<section class="pad o2 full"><h2>À retenter plus tard <span>${lost.length}</span></h2><ul class="late">${lost.slice(0, ui.lost ? 999 : 4).map(row).join('')}</ul>${lost.length > 4 && !ui.lost ? `<button class="btn alt" data-act="losts">Voir les ${lost.length} quiz</button>` : ''}</section>` : ''}`;
+}
+function winners(go = lus().filter(b => !b.medal && !G.locked(b) && playable(b))) {
+  const q = norm(ui.wq || ''), s = ui.wsort || 'date', key = b => s === 'auteur' ? norm(surname(who(b.a)) + ' ' + b.t) : norm(b.t).replace(/^(le|la|les|l|un|une|the) /, ''), l = go.filter(b => norm(b.t + ' ' + b.a + ' ' + who(b.a)).includes(q)).sort((a, b) => !!b.qz - !!a.qz || (s === 'date' ? (b.date || '').localeCompare(a.date || '') : key(a).localeCompare(key(b)))), n = ui.win ? 999 : desk.matches ? 12 : 6;
+  return l.length ? `<div class="wins">${l.slice(0, n).map(b => `<button data-act="quiz" data-id="${esc(b.id)}">${cv(b)}${G.medal(G.relic(b), 0)}<strong>${esc(b.t)}</strong><span>${b.qz ? 'Reprendre' : b.lock ? 'Retenter' : esc(neat(who(b.a)))}</span></button>`).join('')}</div>${l.length > n ? `<button class="btn alt" data-act="wins">Voir les ${l.length} quiz</button>` : ''}` : q ? '<p class="mut">Aucun quiz pour cette recherche.</p>' : '';
+}
 V.stats = () => {
   const all = lus(), ys = [...new Set(all.map(b => b.date?.slice(0, 4)).filter(Boolean))].sort().reverse(); ui.year ??= ys[0] || ''; const y = ys.includes(ui.year) ? ui.year : '', s = stats(all, y, today()), max = Math.max(1, ...s.bars.map(b => b.n));
   const hb = l => `<ul class="hb">${l.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b><i style="--w:${n / Math.max(...l.map(x => x[1])) * 100}%"></i></li>`).join('')}</ul>`, at = s.bars.find(b => b.k === ui.bar && b.n), top = s.bars.findIndex(b => b.n === max);
@@ -241,10 +253,14 @@ let forging = false;
 async function forge() {
   if (forging || !ready) return; forging = true; const tried = forge.tried ||= new Set();
   try {
-    for (let b; (b = books.filter(b => b.st !== 'wish' && !G.crafted(b) && !tried.has(b.id) && (!b.mo || b.mv !== 2 || b.mg > 0 && b.mg < 4)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
-      const id = b.id; tried.add(id); const [T, H] = await Promise.all([plotOf(b).catch(() => []), LIVE ? themes(b).catch(() => []) : []]); b = get(id); if (!b || !ready) continue;
-      const k = G.choose(b, T, books, H), old = b.mo; if (k.sure || !b.mo || b.mv !== 2) b.mo = k.k; b.mv = 2; if (T.length || H.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; save(b);
-      if (b.mo !== old && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
+    const bare = b => !G.crafted(b) && (!b.mo || b.mv !== 2 || b.mg > 0 && b.mg < 4);
+    for (let b; (b = books.filter(b => b.st !== 'wish' && !tried.has(b.id) && (bare(b) || unsure(b))).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu') || (y.date || '').localeCompare(x.date || ''))[0]);) {
+      const id = b.id, relic = bare(b), ask = unsure(b); tried.add(id); const [T, H] = await Promise.all([plotOf(b).catch(() => []), LIVE && relic ? themes(b).catch(() => []) : []]); b = get(id); if (!b || !ready) continue;
+      const old = b.mo, was = playable(b);
+      if (ask) { let ok = !!G.bookQuiz(b, T); if (!ok && b.epub) { const kept = novels.has(id), text = await novel(b); ok = !!G.bookQuiz(b, T, text); if (!kept) novels.delete(id); b = get(id); if (!b || !ready) continue; } b.qa = ok ? 1 : -(Date.now() + (T.length ? 30 : 3) * 864e5); }
+      if (relic) { const k = G.choose(b, T, books, H); if (k.sure || !b.mo || b.mv !== 2) b.mo = k.k; b.mv = 2; if (T.length || H.length || !LIVE) delete b.mg; else b.mg = (b.mg || 0) + 1; }
+      if (!navigator.onLine && LIVE) return; save(b);
+      if ((b.mo !== old || playable(b) !== was || ask && location.hash === '#jouer') && !sheet.open && !app.contains(document.activeElement)) render(true); if (LIVE) await new Promise(r => setTimeout(r, forge.gap || 3200));
     }
   } finally { forging = false; }
 }
@@ -272,7 +288,7 @@ async function startQuiz(b) {
   let qs = b ? G.bookQuiz(b) : null; const far = b ? qs ? [] : [b] : lu.filter(x => !G.written(x)).sort(() => Math.random() - .5).slice(0, lu.some(x => G.written(x)) ? 3 : 5);
   const slow = LIVE && far.length || b?.epub && !qs; if (slow) show(`<div class="end load"><div class="qc">${cv(far[0])}</div><h1>Je relis l'histoire…</h1></div>`, 'full dark');
   const m = new Map(await Promise.all(far.map(async x => [x.id, await plotOf(x)]))), text = b && !qs ? await novel(b) : []; if (slow && !$('.load')) return;
-  if (b && !qs) { qs = G.bookQuiz(b, m.get(b.id), text); if (qs) b.plot = 1; } if (!b) qs = G.dailyQuiz(b ? [b] : lu, m);
+  if (b && !qs) { qs = G.bookQuiz(b, m.get(b.id), text); if (qs) b.plot = 1; b.qa = qs ? 1 : -(Date.now() + 3 * 864e5); save(b); } if (!b) qs = G.dailyQuiz(b ? [b] : lu, m);
   if (!qs?.length) return show(`<div class="end"><div class="reveal shut">${M.lock}</div><h1>Pas encore de quiz</h1><p>${b ? 'Je n\'ai pas trouvé assez de choses sur cette histoire pour poser de vraies questions.' + (b.epub ? '' : ' Ajoute son EPUB sur sa fiche : je m\'en servirai.') : 'Il me faut un livre lu dont je connaisse l\'histoire.'}</p><button class="btn" data-act="close">D'accord</button></div>`, 'full dark');
   qz = { b, qs, i: 0, ok: 0 }; quiz();
 }
@@ -338,7 +354,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'fiche') return; e.preventDefault(); const v = i => $('#e-' + i).value.trim(), num = i => +v(i) || null, l = neat(v('l').replace(/,/g, ' ').trim()), f = neat(v('f').replace(/,/g, ' ').trim()), more = $('#e-m') ? v('m') : '', o = { t: v('t'), a: [(f + ' ' + l).trim(), more].filter(Boolean).join(', '), nf: l, y: num('y'), p: num('p') }; if (!o.t || !l) return toast('Il faut un titre et un auteur.');
   const b = ui.neu || cur(), moved = b.y !== o.y && o.y; if (!b) return;
   if (ui.neu) { const h = books.find(x => same(x, { ...b, ...o })); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...b, ...o, ...(moved ? { fy: 1 } : {}) }, v('s')); ui.neu = null; render(true); toast(`Ajouté : ${ST[n.st]}`); return book(n.id); }
-  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
+  const id = x => norm(x.t) + '|' + norm(x.a).split(' ').sort().join(' '); if (id(b) !== id(o)) { delete b.mo; delete b.mg; delete b.mv; delete b.qa; delete b.qz; delete b.fy; forge.tried?.delete(b.id); dates.tried?.delete(b.id); }
   Object.assign(b, o); if (moved) b.fy = 1; upd(b); toast('Fiche enregistrée.'); setTimeout(forge, 300); setTimeout(dates, 600);
 });
 const resHtml = () => results.length ? results.map(hit).join('') : sq ? `<p>Aucun résultat${S.live ? '' : ' dans le petit catalogue de la démo. En ligne, la recherche couvrira des millions de livres'}.</p><button class="btn alt" data-act="mode" data-v="manual">L'ajouter à la main</button>` : `<div class="posters d4">${CATALOG.filter(c => c.col && !books.some(b => same(b, c))).slice(0, 12).map(b => `<button class="po" data-act="sugg" data-v="${esc(b.t)}" aria-label="${esc(b.t)}">${cv(b)}</button>`).join('')}</div>`;
@@ -453,7 +469,7 @@ async function epub(file, k) {
   if (!file) return; if (!/\.epub$/i.test(file.name)) return toast('Il me faut un fichier .epub.'); if (file.size > 20e6) return toast('Fichier trop lourd : 20 Mo maximum.');
   toast('Lecture de l\'EPUB…'); let b = k === 'one' ? get(ui.id) : null;
   if (!b) { let m; try { m = await readEpub(await file.arrayBuffer()); } catch { return toast('Ce fichier n\'est pas un EPUB lisible.'); } const o = { ...m, t: m.t || file.name.replace(/\.epub$/i, ''), a: m.a || 'Auteur inconnu' }, c = CATALOG.find(x => same(x, o)); b = books.find(x => same(x, o)) || put({ ...c, id: 'e-' + slug(o.t + ' ' + o.a) + '-' + Date.now().toString(36), g: c?.g || [], ...o }, 'pal'); }
-  try { await S.putEpub(b.id, file); novels.delete(b.id); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id);
+  try { await S.putEpub(b.id, file); novels.delete(b.id); delete b.qa; forge.tried?.delete(b.id); b.epub = { name: file.name, size: file.size }; save(b); toast('EPUB rangé.'); } catch { toast('L\'EPUB n\'a pas pu être enregistré.'); } render(true); book(b.id); forge();
 }
 async function kindle(file) {
   if (!file) return; const l = clippings(await file.text()); if (!l.length) return toast('Je ne reconnais pas ce fichier.'); let neu = 0, q = 0;
@@ -479,7 +495,7 @@ const A = {
   covadd: async d => { const n = put(ph.e?.b || ph.hit, d.st); const ok = await dress(n, ph.e); render(true); book(n.id); if (ok) toast(`Ajouté : ${ST[d.st]}`); },
   covq: async () => { const q = $('#covq').value.trim(); if (!q) return; toast('Recherche…'); try { const [b] = await online(q); if (!b) return toast('Aucun livre trouvé.'); ph.hit = b; ph.l = await rank([...(b.cover ? [{ b, cover: b.cover }] : []), ...(await editions(b.t, b.a)).map(e => ({ b, ...e }))], ph, b.t + ' ' + b.a); results2(); } catch { toast('La recherche en ligne ne répond pas.'); } },
   open: d => { stopCam(); ui.fold = ''; book(d.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
-  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
+  view: d => { ui.view = d.v; try { localStorage.setItem(VIEW, d.v); } catch { } render(true); }, find: () => { ui.find = !ui.find; if (!ui.find) ui.q = ''; render(true); }, sort: d => { ui.sort = d.v; render(true); }, wsort: d => { ui.wsort = d.v; render(true); }, wins: () => { ui.win = true; render(true); }, losts: () => { ui.lost = true; render(true); }, withpal: d => { ui.pal = !!d.v; render(true); }, author: d => author(d.v),
   oracle: () => { ui.pick = null; oracle(); }, mood: d => { ui.mood = d.v; ui.pick = null; oracle(); }, draw: () => { const b = drawFrom(); oracle(); if (!b) return; const c = $('.cards3'); c.classList.add('mix'); setTimeout(() => $('.cards3') && oracle(b), 900); }, blind,
   tear: (d, el) => { el.classList.add('torn'); const b = get(d.id); $('#bl').innerHTML = `<strong>${esc(b.t)}</strong><br>${esc(b.a)}<br><button class="btn" data-act="start" data-id="${esc(b.id)}" style="margin-top:12px">Je commence</button>`; }, deck: () => deck(true), sw: d => sw(d.v),
   start: d => { const b = get(d.id); b.st = 'cours'; b.added ||= b.date; b.page = 0; delete b.pc; b.date = today(); save(b); sheet.close(); location.hash = 'biblio'; render(); toast('Bonne lecture !'); },
@@ -498,7 +514,7 @@ const A = {
   addq: () => { const b = cur(), q = $('#f-q').value.trim(); if (!q) return toast('Écris ou photographie un passage.'); b.quotes = [...(b.quotes || []), q]; ui.fold = 'q'; upd(b); toast('Citation gardée.'); }, rmq: d => { const b = cur(); b.quotes.splice(+d.v, 1); ui.fold = 'q'; upd(b); }, phr: (d, el) => { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); $('#f-q').value = [...document.querySelectorAll('.phr [aria-pressed=true]')].map(e => e.textContent).join(' '); },
   seal: () => { const b = cur(), text = $('#f-cap').value.trim(); if (!text) return; const y = today(); b.capsule = { text, open: (+y.slice(0, 4) + 1) + (y.slice(4) === '-02-29' ? '-03-01' : y.slice(4)) }; upd(b); toast('Scellée. À dans un an.'); }, rmcap: () => { const b = cur(); delete b.capsule; upd(b); },
   del: (d, el) => { if (!el.dataset.ok) { el.dataset.ok = 1; el.textContent = 'Confirmer la suppression'; return; } const b = cur(); if (b.epub) S.delEpub(b.id).catch(() => { }); if (b.shot) S.delEpub('cov-' + b.id).catch(() => { }); S.del(b.id); if (S.live) books = books.filter(x => x !== b); else S.open(x => books = x); if (b.st === 'wish') publish(); sheet.close(); render(true); toast('Livre supprimé.'); },
-  rmepub: async () => { const b = cur(); try { await S.delEpub(b.id); novels.delete(b.id); delete b.epub; upd(b); } catch { toast('Le fichier n\'a pas pu être retiré.'); } },
+  rmepub: async () => { const b = cur(); try { await S.delEpub(b.id); novels.delete(b.id); delete b.epub; delete b.qa; forge.tried?.delete(b.id); upd(b); forge(); } catch { toast('Le fichier n\'a pas pu être retiré.'); } },
   dl: async () => { const b = cur(); try { const f = await S.getEpub(b.id); if (!f) throw 0; const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = b.epub.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } catch { toast('Le fichier est introuvable.'); } },
   copy: d => copy(d.v), cam, isbn: () => code($('#isbn').value), fakescan: () => { const l = CATALOG.filter(b => b.col), b = l[Math.random() * l.length | 0]; results = [b]; $('#res').innerHTML = hit(b); toast('Scan simulé'); },
   reserve: (d, el) => { el.parentElement.innerHTML = `<input id="by" aria-label="Ton prénom" placeholder="Ton prénom" maxlength="40"><button class="btn" data-act="reserve2" data-id="${esc(d.id)}">Réserver</button>`; $('#by').focus(); },
@@ -509,7 +525,7 @@ const A = {
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'isbn') A.isbn(); if ($('.story') && /^Arrow(Left|Right)$/.test(e.key)) A.story({ v: e.key === 'ArrowLeft' ? -1 : 1 }); });
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { ui.q = t.value; $('#list').innerHTML = library(); } if (t.id === 'sq') search(t.value); if (t.id === 'max') { ui.max = +t.value; $('#maxv').textContent = t.value; } if (t.id === 'f-pcr') $('#pcv').textContent = t.value; });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'wq') { ui.wq = t.value; $('#win').innerHTML = winners(); } if (t.id === 'q') { ui.q = t.value; $('#list').innerHTML = library(); } if (t.id === 'sq') search(t.value); if (t.id === 'max') { ui.max = +t.value; $('#maxv').textContent = t.value; } if (t.id === 'f-pcr') $('#pcv').textContent = t.value; });
 document.addEventListener('change', async e => {
   const t = e.target, f = t.id === 'f-pcr' ? 'pc' : t.dataset.f;
   if (t.id === 'name') { setMeta({ name: t.value.trim() || 'Moi' }); publish(); toast('Enregistré.'); } if (t.dataset.pays && t.value) { setMeta({ pays: { ...meta.pays, [t.dataset.pays]: t.value } }); render(true); toast('Tampon ajouté.'); }
