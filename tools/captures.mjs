@@ -43,7 +43,7 @@ const S = {
   tiroirs: ['accueil', [h2('Mes tiroirs', 40)], ['.tir .loans', '.tir .quotes', '.tir .epubs'], 460],
   chercher: ['accueil', [act('add'), fill('#sq', 'asimov'), wait(700), p => p.evaluate(() => document.activeElement.blur())], ['#sheet .chips', '#sq', '.cv1', '[data-v="scan"]:not(.chip)', '.hit .dup, .hit .row'], 780],
   scan: ['accueil', [act('add'), act('mode', 'scan'), wait(900)], ['.cam', '#sheet .row .btn', '#isbn'], 620],
-  verifier: ['accueil', [act('add'), fill('#sq', 'ravage'), wait(700), tap('[data-act="prep"]')], ['.chc', '#e-t', '[data-act="swap"]', '#e-y', '#e-s'], 780],
+  verifier: ['accueil', [act('add'), fill('#sq', 'ravage'), wait(700), tap('[data-act="prep"]')], ['.chc', '.whr .switch', '#e-t', '[data-act="swap"]', '#e-y'], 780],
   coins: ['accueil', [act('add'), act('mode', 'photo'), p => p.setInputFiles('#cov-new', photo), wait(1500)], [['.cropper button', -.2, -.2], '#sheet .btn'], 780],
   trouve: ['accueil', [act('add'), act('mode', 'photo'), p => p.setInputFiles('#cov-new', photo), wait(1500), act('cropped'), p => p.waitForSelector('.pick', { timeout: 40000 }), wait(700)], ['.best', '#sheet .btn', '.yours'], 780],
   kindle: ['accueil', [act('add'), act('mode', 'kindle')], [], 560],
