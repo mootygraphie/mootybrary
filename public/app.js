@@ -203,8 +203,12 @@ const HEAP = [['pile', 'PAL', 'M3 16h18v4H3zM5 11h15v4H5zM3 6h16v4H3z'], ...['mo
 const bar = (L, on, act) => `<div class="switch${L.length < 6 ? ' few' : ''}" role="group" aria-label="Affichage">${L.map(([v, t, d]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>`;
 /** Change d'affichage ; si la barre est collée en haut, la nouvelle vue s'ouvre à son début */
 function swap(k, key, v) { ui[k] = v; ui.rows = PAS; try { localStorage.setItem(key, v); } catch { } const top = () => parseFloat(getComputedStyle($('.switch')).top), up = $('.switch')?.getBoundingClientRect().top <= top() + 1; render(true); if (up) scrollTo(0, scrollY + $('.lib').getBoundingClientRect().top - top()); }
-/** Les onglets collés en haut de l'écran masquent ce qui défile derrière eux */
-const stuck = () => { const s = $('.lib .switch'); s?.classList.toggle('stuck', s.getBoundingClientRect().top <= parseFloat(getComputedStyle(s).top) + 1); };
+/** Pendant le défilement : la barre du haut prend son fond, puis le grand bandeau s'y replie ; les onglets collés dessous masquent ce qui passe derrière eux */
+const stuck = () => {
+  const s = $('.lib .switch'), band = $('#app>:is(.ttl,.lvl),#app>.hm>:is(.nows,.idle)'), mv = scrollY > 3;
+  root.classList.toggle('bouge', mv); root.classList.toggle('plie', mv && (!band || band.getBoundingClientRect().bottom <= $('#tools').offsetHeight + 6));
+  s?.classList.toggle('stuck', s.getBoundingClientRect().top <= parseFloat(getComputedStyle(s).top) + 1);
+};
 addEventListener('scroll', stuck, { passive: true });
 const V = {
   accueil() {
@@ -314,19 +318,21 @@ async function publicPage(sl) {
   let w; try { w = await S.wishlist(sl); } catch { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('La liste n\'a pas pu être chargée. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   if (!location.hash.startsWith('#w-')) return; if (!w) { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('Ce lien ne correspond à aucune liste.')}</div>`; return; }
   ui.pub = sl; const l = [...w.items].sort((a, b) => (b.prio || 1) - (a.prio || 1));
-  app.innerHTML = `<header class="ttl pubt"><h1>Faire plaisir à ${esc(w.name)}</h1><p>Réserve un livre pour éviter les doublons. ${esc(w.name)} ne verra rien dans son appli.</p></header><div class="wl pad">${l.map(b => `<article style="${tint(b)}"><span>${cv(b)}</span><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a>${w.res[b.id] ? '<span class="chip resv">Réservé</span>' : `<button class="btn" data-act="reserve" data-id="${esc(b.id)}">Je l'offre</button>`}</div></div></article>`).join('') || none('La liste est vide pour l\'instant.')}</div>${S.live ? '' : '<p class="pad back"><a class="btn alt" href="#souhaits">Revenir à l\'appli</a></p>'}`;
+  app.innerHTML = `<header class="ttl pubt"><h1>Faire plaisir à ${esc(w.name)}</h1><p>Réserve un livre pour éviter les doublons. ${esc(w.name)} ne verra rien dans son appli.</p></header><div class="wl pad">${l.map(b => `<article style="${tint(b)}"><span>${cv(b)}</span><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a>${w.res[b.id] ? '<span class="chip resv">Réservé</span>' : `<button class="btn" data-act="reserve" data-id="${esc(b.id)}">Je l'offre</button>`}</div></div></article>`).join('') || none('La liste est vide pour l\'instant.')}</div>${S.live ? '' : '<p class="pad back"><a class="btn alt" href="#souhaits">Revenir à l\'appli</a></p>'}`; stuck();
 }
 
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return h === 'stats' ? 'compte' : Object.hasOwn(V, h) ? h : 'accueil'; };
 const TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
-const logo = () => `icons/givre-${hueOf()}.svg`, brand = () => `<a class="brand" href="#accueil"><img src="${logo()}" alt="">Mootybrary</a>`;
+const logo = () => `icons/givre-${hueOf()}.svg`, NAMES = { biblio: 'Bibliothèque', pal: 'Pile à lire', jouer: 'Jouer', souhaits: 'Envies', compte: 'Mon compte' };
+/** Le nom de la page prend la place de « Mootybrary » quand le bandeau est replié */
+const brand = t => `<a class="brand" href="#accueil" aria-label="Mootybrary, accueil"><img src="${logo()}" alt=""><span class="nm"><i>Mootybrary</i>${NAMES[t] ? `<i>${NAMES[t]}</i>` : ''}</span></a>`;
 function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); }
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
   document.body.classList.remove('pub'); if (!ready) return; if (location.hash === '#stats') { ui.volet = 'stats'; history.replaceState(null, '', '#compte'); } gather(books.map(b => b.a), CATALOG.map(c => c.a), books.filter(b => b.nf));
   const y = scrollY, t = tab(), f = document.activeElement?.id, pos = document.activeElement?.selectionStart, hx = $('.nows')?.scrollLeft;
-  look(); $('#tools').innerHTML = `${brand()}${[['souhaits', 'Mes envies', I.heart], ['compte', 'Mon compte', I.user]].map(([k, n, i]) => `<a class="stl" href="#${k}" aria-label="${n}"${t === k ? ' aria-current="page"' : ''}>${i}</a>`).join('')}`;
+  look(); $('#tools').innerHTML = `${brand(t)}${[['souhaits', 'Mes envies', I.heart], ['compte', 'Mon compte', I.user]].map(([k, n, i]) => `<a class="stl" href="#${k}" aria-label="${n}"${t === k ? ' aria-current="page"' : ''}>${i}</a>`).join('')}`;
   $('#nav').innerHTML = [['accueil', 'Accueil'], ['biblio', 'Biblio'], 0, ['pal', 'PAL'], ['jouer', 'Jouer']].map(x => x ? `<a href="#${x[0]}"${x[0] === t ? ' aria-current="page"' : ''}>${I[x[0]]}<span>${x[1]}</span></a>` : `<button data-act="add" aria-label="Ajouter un livre">${I.plus}</button>`).join('');
   app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); spin(); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx; stuck();
   if (keep && f && app.contains(document.getElementById(f))) { const e = document.getElementById(f); e.focus({ preventScroll: true }); try { e.setSelectionRange(pos, pos); } catch { } }
@@ -741,7 +747,7 @@ const A = {
   resetres: async () => { try { await S.resetRes(meta.slug); toast('Réservations effacées.'); } catch { toast('Échec, réessaie.'); } }, resetdemo: () => S.reset(), login: () => S.login().catch(() => toast('Connexion annulée.')), logout: () => S.logout(), retry: () => location.reload(),
   unguest: d => { if (ui.unguest !== d.v) { ui.unguest = d.v; return render(true); } ui.unguest = null; S.guest(d.v, false).then(() => toast('Compte retiré.'), () => toast('Échec. Vérifie ta connexion.')); render(true); },
   aide: async d => { let m; try { m = await import('./aide.js'); } catch { return toast('L\'aide n\'a pas pu s\'ouvrir. Vérifie ta connexion.'); } show(m.page(d.v), 'full aide a-' + (d.v || 'sommaire')); if (d.s) document.getElementById('as-' + d.s)?.scrollIntoView(); }, zoom: (d, el) => el.setAttribute('aria-pressed', el.classList.toggle('big')), visit: d => { sheet.close(); location.hash === '#' + d.v ? scrollTo(0, 0) : location.hash = d.v; },
-  volet: d => { const near = ui.volet !== d.v; ui.volet = near ? d.v : null; render(true); const e = $('#vol-' + d.v); e?.focus({ preventScroll: true }); if (near && e && (e.getBoundingClientRect().top < 0 || d.v !== 'reglages')) e.parentElement.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  volet: d => { const near = ui.volet !== d.v; ui.volet = near ? d.v : null; render(true); const e = $('#vol-' + d.v); e?.focus({ preventScroll: true }); if (near && e && (e.getBoundingClientRect().top < $('#tools').offsetHeight || d.v !== 'reglages')) e.parentElement.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
   tint: d => { setMeta({ tint: d.v }); render(true); }, theme: d => { setMeta({ theme: d.v }); render(true); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
@@ -767,7 +773,7 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
 sheet.addEventListener('close', () => { stopCam(); held = ''; ui.neu = null; ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { ui.pq = ''; ui.seek = false; ui.rows = PAS; if (sheet.open) sheet.close(); render(); });
 desk.addEventListener('change', () => { if (ready && !location.hash.startsWith('#w-')) render(true); });
 sheet.addEventListener('pointerdown', e => { if (!desk.matches || e.target !== sheet) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) A.close(); });
-let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio|pal/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
+let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio|pal/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }

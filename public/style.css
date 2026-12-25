@@ -307,7 +307,7 @@ body:not(.pub) :is(.v-jouer)>section:not(.full){grid-column:2;margin-inline:0 14
 .vb{display:grid;gap:18px;padding:4px 18px 22px}.inv{list-style:none;margin:0;padding:0}.inv li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.inv span{flex:1;min-width:0;font-size:13px;color:var(--mut)}.inv b{display:block;font-weight:500;font-size:15px;color:var(--ink);overflow-wrap:anywhere}.vb>.btn{justify-self:stretch}.vb .chips{margin-inline:-18px!important;padding-inline:18px!important}
 .sts{display:grid;gap:26px;min-width:0}.sts>*{min-width:0}.sts>section{padding:0!important}.sts h2{margin-bottom:12px}.sts .card{padding:16px}.sts .tri{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sts .tri p{padding:12px 10px}.sts .tri b{font-size:17px;white-space:nowrap}.sts .recs button{padding:12px;gap:10px;grid-template-columns:44px 1fr}
 .rtr{display:grid;grid-template-columns:1fr 132px;align-items:center;gap:10px;min-height:112px}.rtr>div>b{font:300 46px/1.1 var(--fn);letter-spacing:-.04em}.rtr .pk{position:relative;right:auto;bottom:auto;width:62px;height:93px;justify-self:end;margin-right:8px}
-@media(min-width:760px) and (min-height:500px){.v-compte .vols{margin-top:44px}.vol{scroll-margin-top:96px}.lib>h2{margin-bottom:20px}.all{margin-top:14px}}
+@media(min-width:760px) and (min-height:500px){.v-compte .vols{margin-top:44px}.lib>h2{margin-bottom:20px}.all{margin-top:14px}}
 @media(max-width:345px){.sts .tri p{padding:10px 8px;font-size:13px}.sts .tri b{font-size:14px}.sts .recs{grid-template-columns:1fr}.tir .epubs .pk{right:16px}.rtr{grid-template-columns:1fr 112px}}
 @media(prefers-reduced-motion:reduce){.pm,.pm::after{transition:none}}
 /* Menu du bas : verre teinté */
@@ -356,3 +356,15 @@ body:not(.pub) :is(.v-jouer)>section:not(.full){grid-column:2;margin-inline:0 14
 /* Le contenu se fond avant le menu du bas, pour ne jamais le toucher ni se lire derrière */
 @media(max-width:759px),(max-height:499px){body:not(.pub):has(#nav:not(:empty))::after{content:"";position:fixed;z-index:4;inset:auto 0 0;height:calc(150px + env(safe-area-inset-bottom,0px));pointer-events:none;background:linear-gradient(#0000,color-mix(in srgb,var(--bg) 88%,#0000) 46%,var(--bg));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);-webkit-mask-image:linear-gradient(#0000,#000 46%);mask-image:linear-gradient(#0000,#000 46%)}
 .v-pal .acts2{row-gap:20px}.v-pal .act{min-height:148px;padding-block:16px}.v-pal .act.long{min-height:104px}.v-pal .diet .card{gap:8px;padding-block:16px}.v-pal .diet p{line-height:1.45}}
+/* Bandeau : filet de couleur sous l'arrondi. Au défilement il se replie dans la barre du haut, qui reste visible (html.bouge : la page a bougé, html.plie : le grand bandeau est passé) */
+:root{--ht:62px}html{scroll-padding-top:calc(var(--ht) + 14px)}
+:root:root #tools{position:sticky;top:0;z-index:5;background:none!important;transition:border-radius .25s,box-shadow .2s}
+:root:root :is(.ttl,.lvl,.nows,.idle){background:radial-gradient(70% 90% at 0 0,#7a4de0,#0000),linear-gradient(165deg,#5b31bd,#40209a 75%);box-shadow:0 3px 0 var(--p),0 24px 34px -18px var(--sh)}
+:root.bouge:root #tools:not(#gate){color:#f6effc;background:linear-gradient(100deg,#7446dc,#5530b4 45%,#44239f)!important}:root.bouge:root #tools:not(#gate) .stl:not([aria-current]){background:#ffffff26;border-color:#ffffff4d}
+:root.plie:root #tools{border-radius:0 0 24px 24px;box-shadow:0 3px 0 var(--p),0 18px 26px -14px var(--sh)}
+.nm{display:grid;overflow:hidden}.nm i{grid-area:1/1;font-style:normal;white-space:nowrap;transition:translate .25s,opacity .2s}.nm i+i{opacity:0;translate:0 100%}.plie .nm i:has(+i){opacity:0;translate:0 -100%}.plie .nm i+i{opacity:1;translate:0 0}
+:root:root .lib .switch{top:calc(var(--ht) + 8px)}
+@media(min-width:760px) and (min-height:500px){:root{--ht:76px}:root:root #app>:is(.ttl,.lvl):first-child{margin-top:-76px;padding-top:92px;padding-bottom:34px}:root:root .nows{margin-top:-76px;padding-top:104px}:root:root .idle.idle{margin-top:-76px;padding-top:124px!important}:root:root .lib .switch{top:88px}:root .v-biblio>.lib{margin-top:40px!important}}
+/* Téléphone couché : trop peu de hauteur pour garder la barre */
+@media(max-height:499px) and (min-width:500px){:root{--ht:2px}:root:root #tools{position:relative}}
+@media(prefers-reduced-motion:reduce){:root:root #tools,.nm i{transition:none}}

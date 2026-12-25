@@ -32,15 +32,15 @@ async function seed() {
 }
 const tap = s => async p => { await p.locator(s).first().click(); await p.waitForTimeout(350); }, act = (a, v) => tap(`[data-act="${a}"]${v ? `[data-v="${v}"]` : ''}`);
 const open = t => p => p.evaluate(async t => { const b = JSON.parse(localStorage.getItem('mootybrary2')).books.find(b => b.t === t), e = document.createElement('button'); e.dataset.act = 'open'; e.dataset.id = b.id; document.body.append(e); e.click(); e.remove(); }, t);
-const to = (s, top = 90) => p => p.evaluate(([s, top]) => { const e = document.querySelector(s), d = document.querySelector('#sheet'); (d.open ? d : window).scrollBy(0, e.getBoundingClientRect().top - top); }, [s, top]);
-const h2 = (t, top) => p => p.evaluate(([t, top]) => { const e = [...document.querySelectorAll('#app h2,#sheet h2')].find(e => e.textContent.startsWith(t)), d = document.querySelector('#sheet'); (d.open ? d : window).scrollBy(0, e.getBoundingClientRect().top - top); }, [t, top ?? 24]);
+const to = (s, top = 90) => p => p.evaluate(([s, top]) => { const e = document.querySelector(s), d = document.querySelector('#sheet'); (d.open ? d : window).scrollBy(0, e.getBoundingClientRect().top - top - (d.open ? 0 : 62)); }, [s, top]); // 62 : la barre du haut, qui reste visible
+const h2 = (t, top) => p => p.evaluate(([t, top]) => { const e = [...document.querySelectorAll('#app h2,#sheet h2')].find(e => e.textContent.startsWith(t)), d = document.querySelector('#sheet'); (d.open ? d : window).scrollBy(0, e.getBoundingClientRect().top - top - (d.open ? 0 : 62)); }, [t, top ?? 24]);
 const wait = n => p => p.waitForTimeout(n), fill = (s, v) => p => p.fill(s, v);
 /** Finit par une bonne réponse le quiz déjà commencé de la bibliothèque d'exemple */
 const finish = p => p.evaluate(() => { const q = JSON.parse(localStorage.getItem('mootybrary2')).books.find(b => b.qz).qz.qs[4]; [...document.querySelectorAll('.ans button')].find(e => e.dataset.v === q.ok).click(); });
 // nom : [page, étapes, repères (sélecteur, ou [sélecteur, x, y] en fraction de l'élément), hauteur]
 const S = {
   accueil: ['accueil', [], ['.now .ni', '.chf', ['.stl[href="#souhaits"]', .5, 1.2], ['.stl[href="#compte"]', .5, 1.2], '#nav button', '#nav a'], 780],
-  tiroirs: ['accueil', [h2('Mes tiroirs', 40)], ['.tir .loans', '.tir .quotes', '.tir .epubs'], 460],
+  tiroirs: ['accueil', [h2('Mes tiroirs', 40)], ['.tir .loans', '.tir .quotes', '.tir .epubs'], 522],
   chercher: ['accueil', [act('add'), fill('#sq', 'asimov'), wait(700), p => p.evaluate(() => document.activeElement.blur())], ['#sheet .chips', '#sq', '.cv1', '[data-v="scan"]:not(.chip)', '.hit .dup, .hit .row'], 780],
   scan: ['accueil', [act('add'), act('mode', 'scan'), wait(900)], ['.cam', '#sheet .row .btn', '#isbn'], 620],
   verifier: ['accueil', [act('add'), fill('#sq', 'ravage'), wait(700), tap('[data-act="prep"]')], ['.chc', '.whr .switch', '#e-t', '[data-act="swap"]', '#e-y'], 780],
@@ -55,27 +55,27 @@ const S = {
   vitrine: ['biblio', [], [], 780], accordeon: ['biblio', [act('view', 'accordeon')], [], 780], mosaique: ['biblio', [act('view', 'mosaique')], [], 780], carrousel: ['biblio', [act('view', 'carrousel'), p => p.evaluate(() => { document.querySelector('.rail').scrollLeft = 264; }), wait(500)], [], 780], journal: ['biblio', [act('view', 'journal')], [], 780], auteurs: ['biblio', [act('view', 'auteurs')], [], 780],
   filtrer: ['biblio', [act('view', 'mosaique'), tap('[data-act="find"]'), act('withpal', '1')], ['.switch', ['[data-act="find"]', -.12, .5], '#q', '[data-act="sort"]', '[data-act="withpal"]'], 780],
   auteur: ['biblio', [act('view', 'auteurs'), p => p.locator('.au', { hasText: 'Asimov' }).click(), wait(400)], [], 620],
-  pal: ['pal', [act('more'), to('.v-pal>.lib', 24)], ['.switch', '#pq', ['.ly:nth-child(2)', 0, .5], ['.ly:nth-child(3) i', 1.5, .5], '.all'], 560],
-  choisir: ['pal', [to('.acts2', 16)], ['[data-act="oracle"]', '[data-act="blind"]', '[data-act="deck"]', '.gauge'], 620],
+  pal: ['pal', [act('more'), to('.v-pal>.lib', 24)], ['.switch', '#pq', ['.ly:nth-child(2)', 0, .5], ['.ly:nth-child(3) i', 1.5, .5], '.all'], 622],
+  choisir: ['pal', [to('.acts2', 16)], ['[data-act="oracle"]', '[data-act="blind"]', '[data-act="deck"]', '.gauge'], 682],
   oracle: ['pal', [act('oracle'), act('draw'), wait(1200)], ['.cards3', '[data-act="mood"]', '#max', '[data-act="start"]'], 780],
   aveugle: ['pal', [act('blind')], ['.pack', '#sheet .btn.alt'], 620],
   pourtoi: ['pal', [act('deck'), wait(300)], ['[data-v="no"]', '[data-act="sw"][data-v="wish"]', '[data-act="sw"][data-v="pal"]'], 780],
   jouer: ['jouer', [], ['.ring', '.dser', '.dgo', '.podium .mt3'], 780],
   question: ['jouer', [tap('.wins>button:nth-child(2)'), p => p.waitForSelector('.ans'), wait(500)], ['.steps', '.ans'], 700],
   relique: ['jouer', [act('quiz'), p => p.waitForSelector('.ans'), finish, p => p.waitForSelector('.reveal'), wait(2600)], [], 700],
-  agagner: ['jouer', [h2('Reliques à gagner', 40)], ['#wq, .wins>button'], 420],
-  retenter: ['jouer', [h2('À retenter', 40)], ['.late b'], 330],
-  defis: ['jouer', [h2('Défis', 30)], ['.defis', '[data-act="duel"]'], 560],
+  agagner: ['jouer', [h2('Reliques à gagner', 40)], ['#wq, .wins>button'], 482],
+  retenter: ['jouer', [h2('À retenter', 40)], ['.late b'], 392],
+  defis: ['jouer', [h2('Défis', 30)], ['.defis', '[data-act="duel"]'], 622],
   duel: ['jouer', [act('duel'), wait(200), async p => { for (let i = 0; i < 4; i++) { await p.locator('.duel button').first().click(); await p.waitForTimeout(600); } }], [], 780],
-  passeport: ['jouer', [h2('Passeport', 30)], [], 460],
-  trophees: ['jouer', [h2('Trophées', 30)], [], 600],
+  passeport: ['jouer', [h2('Passeport', 30)], [], 522],
+  trophees: ['jouer', [h2('Trophées', 30)], [], 662],
   envies: ['souhaits', [], ['[data-act="copy"]', '.share a', '.wl .hr', '.wl a.btn', '[data-act="bought"]'], 780],
   souhait: ['souhaits', [open('L\'Éveil du Léviathan'), to('.seg4', 70)], ['#f-prio', '#f-wn', '#f-cultura'], 700],
   proches: ['w-mooty', [wait(400), p => p.evaluate(() => scrollTo(0, 130))], ['[data-act="reserve"]', '.resv'], 780],
   compte: ['compte', [], ['#vol-reglages', '#vol-stats', '#vol-retro', '[data-act="aide"]', '#vol-sortie'], 620],
-  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['.cls', '[data-act="theme"]', '#name'], 520],
+  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['.cls', '[data-act="theme"]', '#name'], 582],
   nuit: ['accueil', [p => p.evaluate(() => { document.documentElement.dataset.theme = 'nuit'; document.documentElement.dataset.c = 'menthe'; })], [], 780],
-  stats: ['compte', [act('volet', 'stats'), wait(500), to('.sts', 70)], ['[data-act="year"]', '.cols'], 620],
+  stats: ['compte', [act('volet', 'stats'), wait(500), to('.sts', 70)], ['[data-act="year"]', '.cols'], 682],
   retro: ['compte', [act('volet', 'retro'), act('retro'), tap('.z.r'), tap('.z.r')], [], 780]
 };
 await mkdir(OUT, { recursive: true }); await mkdir(TMP, { recursive: true });
@@ -87,7 +87,7 @@ async function shot(k) {
   await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d'), d = () => { x.fillStyle = '#6a7f86'; x.fillRect(0, 0, 960, 720); x.fillStyle = '#fff'; x.fillRect(250, 210, 460, 290); x.fillStyle = '#111'; let a = 285; for (let i = 0; a < 670; i++) { const w = 3 + (i * 7 % 4) * 3; x.fillRect(a, 240, w, i % 9 ? 190 : 215); a += w + 4 + (i * 5 % 3) * 3; } x.font = '30px sans-serif'; x.fillText('9 782070 000000', 370, 482); }; d(); setInterval(d, 100); return c.captureStream(10); }; });
   try {
     await p.goto(URL0 + 'icon.svg'); await p.goto(URL0 + 'vide'); await p.setContent('<p>'); await p.evaluate(seed);
-    await p.goto(URL0 + '#' + hash); await p.waitForFunction(() => document.querySelector('#app')?.children.length); await p.evaluate(async () => { document.querySelector('#boot').hidden = true; const s = document.createElement('style'); s.textContent = '#toast{display:none!important}::-webkit-scrollbar{display:none}' + (innerHeight < 780 ? '#nav{opacity:0}body::after{display:none!important}' : ''); document.head.append(s); await document.fonts.ready; }); await p.waitForTimeout(500);
+    await p.goto(URL0 + '#' + hash); await p.waitForFunction(() => document.querySelector('#app')?.children.length); await p.evaluate(async () => { document.querySelector('#boot').hidden = true; const s = document.createElement('style'); s.textContent = '#toast,.vol:has(#vol-invites){display:none!important}::-webkit-scrollbar{display:none}' + (innerHeight < 780 ? '#nav{opacity:0}body::after{display:none!important}' : ''); document.head.append(s); await document.fonts.ready; }); await p.waitForTimeout(500);
     for (const f of steps) await f(p);
     await p.evaluate(() => { document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager'); return Promise.race([Promise.all([...document.images].map(i => i.decode?.().catch(() => { }))), new Promise(r => setTimeout(r, 4000))]); }); await p.waitForTimeout(300);
     const m = []; for (const s of marks) { const [q, fx, fy] = Array.isArray(s) ? s : [s], r = await p.evaluate(([q, sheet]) => { const e = [...document.querySelectorAll(q)].find(e => e.offsetWidth && (!document.querySelector('#sheet').open || e.closest('#sheet'))), r = e?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height, /INPUT|SELECT/.test(e.tagName) ? .5 : 0]; }, [q]); if (!r || r[1] > h || r[1] + r[3] < 0) { bad.push(`${k} : ${q}`); m.push([-1, -1]); continue; } m.push([Math.max(14, Math.min(376, r[0] + r[2] * (fx ?? 0))), Math.max(14, Math.min(h - 14, r[1] + r[3] * (fy ?? r[4])))].map((v, i) => +(v / (i ? h : 390) * 100).toFixed(1))); }
