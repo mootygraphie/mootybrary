@@ -176,6 +176,12 @@ export function parts(b) {
   const n = lead(b.a), P = String(b.a || '').split(/\s*[,;/&|]\s*|\s+(?:et|and|avec|with)\s+/i).filter(Boolean), [l, f] = b.nf && norm(n).endsWith(norm(b.nf)) ? [b.nf, n.slice(0, n.length - b.nf.length).trim()] : surname(n);
   return { f, l, more: norm(P[0]) === norm(n) ? P.slice(1).join(', ') : '' };
 }
+/** Liste d'envies filtrée par niveau (0 : tout) et triée. `d` : jour d'ajout ; une vieille copie publique n'en a pas, l'ordre de la liste, du plus récent au plus ancien, le remplace. */
+export function wishes(items, { n = 0, k = 'prio', asc = false } = {}) {
+  const t = (x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base', numeric: true }), nom = b => { const { f, l } = parts(b); return l + ' ' + f; }, l = items.map((b, i) => ({ b, i, p: b.prio || 1 })).filter(x => !n || x.p === n), dated = l.every(x => x.b.d);
+  const by = { prio: (x, y) => x.p - y.p, date: (x, y) => dated && x.b.d.localeCompare(y.b.d) || y.i - x.i, titre: (x, y) => t(x.b.t, y.b.t), auteur: (x, y) => t(nom(x.b), nom(y.b)) || t(x.b.t, y.b.t) }[k];
+  return l.sort((x, y) => (asc ? 1 : -1) * by(x, y) || x.i - y.i).map(x => x.b);
+}
 /** Rassemble les écritures d'un même auteur. `sure` : noms de référence, préférés pour l'affichage. `fixed` : livres dont le nom a été réglé à la main, qui passent avant tout. */
 export function gather(list, sure = [], fixed = []) {
   const s = list.join('|') + sure.length + fixed.map(b => b.a + '>' + b.nf).join('|'); if (s === sig) return; sig = s;

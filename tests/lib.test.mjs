@@ -202,3 +202,11 @@ test('résumé : le bon livre, en français, qui raconte l\'histoire', async () 
   assert.equal(pick([one('La Lampe', 'Paul Autre', fr), one('Le Phare', 'Zoé Kervadec', fr)]), ''); assert.equal(pick([]), '');
   assert.equal(pick([{ t: 'Kervadec T1', a: '', isbn: '9782070415731', d: fr }], { ...b, isbn: '9782070415731' }), fr);
 });
+import { wishes } from '../public/lib.js';
+test('envies : filtre et tris dans les deux sens', () => {
+  const L = [{ t: 'Zoo', a: 'Anna Martin', prio: 1, d: '2026-03-02' }, { t: 'Été', a: 'Zoé Auber', prio: 3, d: '2026-01-05' }, { t: 'Fable', a: 'Marc Zola', d: '2026-02-01' }, { t: 'Écume', a: 'Boris Vian', prio: 2, d: '2026-03-02' }], ts = o => wishes(L, o).map(b => b.t).join(' ');
+  assert.equal(ts(), 'Été Écume Zoo Fable'); assert.equal(ts({ asc: true }), 'Zoo Fable Écume Été'); assert.equal(ts({ n: 1 }), 'Zoo Fable');
+  assert.equal(ts({ k: 'date' }), 'Zoo Écume Fable Été'); assert.equal(ts({ k: 'date', asc: true }), 'Été Fable Écume Zoo');
+  assert.equal(ts({ k: 'titre', asc: true }), 'Écume Été Fable Zoo'); assert.equal(ts({ k: 'auteur', asc: true }), 'Été Zoo Écume Fable'); assert.equal(ts({ k: 'auteur' }), 'Fable Écume Zoo Été');
+  assert.equal(wishes(L.map(({ d, ...b }) => b), { k: 'date', asc: true }).map(b => b.t).join(' '), 'Écume Fable Été Zoo');
+});

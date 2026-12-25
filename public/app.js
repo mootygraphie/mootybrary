@@ -1,6 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
-import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
+import { esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, wishes, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import { incipit, excerpt, misnamed } from './plot.js';
@@ -12,7 +12,7 @@ let S, books = [], meta = { no: [] }, ready = false, guests = null; // guests : 
 const VIEW = 'mootyview', kept = (() => { try { return localStorage.getItem(VIEW); } catch { } })(); // l'affichage choisi reste après un rechargement
 const VUES = ['vitrine', 'accordeon', 'mosaique', 'carrousel', 'journal', 'auteurs'], first = { couv: 'mosaique' }[kept] || kept;
 const PILES = ['pile', 'mosaique', 'carrousel', 'auteurs'], PILE = 'mootypal', heap = (() => { try { return localStorage.getItem(PILE); } catch { } })();
-const ui = { side: 'livre', tool: '', edit: false, rows: 2, pile: PILES.includes(heap) ? heap : 'pile', view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null };
+const ui = { side: 'livre', tool: '', edit: false, rows: 2, pile: PILES.includes(heap) ? heap : 'pile', view: VUES.includes(first) ? first : 'vitrine', open: new Set(), q: '', sort: 'date', pal: false, find: false, mood: '', max: 1100, pick: null, pair: null, found: [], pub: null, back: null, wl: { n: 0, k: 'prio', asc: false } };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => iso(new Date());
 const fr = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const days = s => Math.max(0, Math.round((Date.now() - new Date(s + 'T12:00')) / 864e5));
@@ -245,11 +245,24 @@ const V = {
     <section class="pad o5 full"><h2>Trophées <span>${T.filter(t => t.ok).length} / ${T.length}</span></h2><div class="trs">${[...T].sort((a, b) => b.ok - a.ok || a.x - b.x || b.v / b.m - a.v / a.m).slice(0, ui.tro ? 99 : wide() ? 12 : 9).map(t => `<button class="${t.ok ? 'ok' : ''}" data-act="tro" data-v="${esc(t.n)}">${medl(t)}<strong>${t.x ? 'Secret' : esc(t.n)}</strong><span>${t.ok ? 'Gagné' : t.x ? '?' : `${t.v.toLocaleString('fr-FR')} / ${t.m.toLocaleString('fr-FR')}`}</span></button>`).join('')}</div>${ui.tro ? '' : `<button class="btn alt" data-act="tros">Voir les ${T.length} trophées</button>`}</section>`;
   },
   souhaits() {
-    const l = of('wish').sort((a, b) => (b.prio || 1) - (a.prio || 1)), url = link();
+    const l = of('wish'), url = link();
     return `<header class="ttl"><h1>Envies</h1><p>${pl(l.length, 'livre')} sur la liste</p></header><section class="pad stack"><div class="card stack share"><h2>Ton lien à partager</h2><p>Tes proches réservent un livre sans compte. L'appli te cache qui offre quoi.</p><div class="row"><button class="btn" data-act="share" data-v="${esc(url)}">${I.share}Partager</button><a class="btn alt" href="#w-${esc(meta.slug)}">Voir la page</a></div>${S.live ? '<button class="lk" data-act="resetres">Effacer les réservations</button>' : '<p class="mut">Dans la démo, il ne marche que sur ton appareil.</p>'}</div></section>
-    <div class="wl pad">${l.map(b => `<article style="${tint(b)}"><button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}</button><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a><button class="btn" data-act="bought" data-id="${esc(b.id)}">Je l'ai</button></div></div></article>`).join('') || none('Aucune envie pour l\'instant.', addBtn())}</div>`;
+    <div class="pad" id="wls">${wishList()}</div>`;
   }
 };
+/** Liste d'envies, la mienne ou celle qu'on m'a partagée (`ui.w`) : filtre par niveau, tri dans les deux sens */
+const TRI = { prio: ['Par envie', 'Plus forte d\'abord', 'Moins forte d\'abord'], date: ['Par date d\'ajout', 'Récents d\'abord', 'Anciens d\'abord'], titre: ['Par titre', 'De Z à A', 'De A à Z'], auteur: ['Par auteur', 'De Z à A', 'De A à Z'] };
+function wishList() {
+  const w = document.body.classList.contains('pub') ? ui.w : null, all = w ? w.items : of('wish').map(b => ({ ...b, d: b.date || b.added })), o = ui.wl, has = [3, 2, 1].filter(n => all.some(b => (b.prio || 1) === n));
+  if (o.n && !has.includes(o.n) && !ui.hold) o.n = 0;
+  if (!all.length) return w ? none('La liste est vide pour l\'instant.') : none('Aucune envie pour l\'instant.', addBtn());
+  const l = ui.hold && !w ? ui.hold.map(id => all.find(b => b.id === id)).filter(Boolean) : wishes(all, o); ui.seen = l.map(b => b.id);
+  const bar = all.length < 2 ? '' : `<div class="wlb">${has.length > 1 || o.n ? `<div class="chips" role="group" aria-label="Filtrer par niveau d'envie">${[0, 3, 2, 1].filter(n => !n || has.includes(n) || n === o.n).map(n => `<button class="chip" id="wl-n${n}" data-act="wln" data-v="${n}" aria-pressed="${o.n === n}">${n ? PRIO[n] : 'Tout'} <small>${n ? all.filter(b => (b.prio || 1) === n).length : all.length}</small></button>`).join('')}</div>` : ''}
+    <div class="wlt"><select id="wl-k" aria-label="Trier">${Object.entries(TRI).map(([k, t]) => `<option value="${k}"${o.k === k ? ' selected' : ''}>${t[0]}</option>`).join('')}</select><button id="wl-s" data-act="wls" aria-label="Changer le sens du tri : ${esc(TRI[o.k][o.asc ? 2 : 1])}"><i aria-hidden="true">${ic(o.asc ? 'M12 20V4M6 10l6-6 6 6' : 'M12 4v16M6 14l6 6 6-6')}</i>${TRI[o.k][o.asc ? 2 : 1]}</button></div></div>`;
+  return `${bar}<div class="wl">${l.map(b => { const p = b.prio || 1, id = esc(b.id); return `<article style="${tint(b)}">${w ? `<span>${cv(b)}</span>` : `<button data-act="open" data-id="${id}" aria-label="${esc(b.t)}">${cv(b)}</button>`}<div>${w ? `<p class="hr">${'♥'.repeat(p)}<span>${'♥'.repeat(3 - p)}</span><b>${PRIO[p]}</b></p>` : `<div class="hr" role="group" aria-label="Niveau d'envie">${[1, 2, 3].map(n => `<button id="pr${n}-${id}" data-act="prio" data-id="${id}" data-v="${n}" aria-pressed="${p === n}" aria-label="${PRIO[n]}"${n > p ? ' class="no"' : ''}>♥</button>`).join('')}<b>${PRIO[p]}</b></div>`}<h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a>${!w ? `<button class="btn" data-act="bought" data-id="${id}">Je l'ai</button>` : w.res[b.id] ? '<span class="chip resv">Réservé</span>' : `<button class="btn" data-act="reserve" data-id="${id}">Je l'offre</button>`}</div></div></article>`; }).join('')}</div>`;
+}
+/** Redessine la liste sans perdre la place ni le bouton touché */
+function reWish() { const f = document.activeElement?.id, e = $('#wls'); if (!e) return; const x = $('#wls .chips')?.scrollLeft; e.innerHTML = wishList(); if (x) $('#wls .chips').scrollLeft = x; if (f) document.getElementById(f)?.focus({ preventScroll: true }); }
 /** Deux lignes entières, la troisième à moitié : on voit qu'il y a une suite à faire défiler */
 function fitTray(top) {
   const a = $('.tray .album'); if (!a) return; if (top == null) top = a.scrollTop; a.style.maxHeight = ''; a.classList.remove('more'); const l = [...a.children], t0 = l[0].offsetTop, rows = [...new Set(l.map(e => e.offsetTop))];
@@ -317,8 +330,8 @@ async function publicPage(sl) {
   document.body.classList.add('pub'); $('#tools').innerHTML = `<span class="brand"><img src="icon.svg" alt="">Mootybrary</span>`; app.innerHTML = '<p class="pad" style="padding-top:40px">Ouverture de la liste…</p>';
   let w; try { w = await S.wishlist(sl); } catch { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('La liste n\'a pas pu être chargée. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   if (!location.hash.startsWith('#w-')) return; if (!w) { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('Ce lien ne correspond à aucune liste.')}</div>`; return; }
-  ui.pub = sl; const l = [...w.items].sort((a, b) => (b.prio || 1) - (a.prio || 1));
-  app.innerHTML = `<header class="ttl pubt"><h1>Faire plaisir à ${esc(w.name)}</h1><p>Réserve un livre pour éviter les doublons. ${esc(w.name)} ne verra rien dans son appli.</p></header><div class="wl pad">${l.map(b => `<article style="${tint(b)}"><span>${cv(b)}</span><div><p class="hr">${'♥'.repeat(b.prio || 1)}<span>${'♥'.repeat(3 - (b.prio || 1))}</span></p><h3>${esc(b.t)}</h3><p>${esc(b.a)}</p>${b.wn ? `<p class="mut">${esc(b.wn)}</p>` : ''}<div class="row"><a class="btn alt" href="${esc(cultura(b))}" target="_blank" rel="noopener">Cultura</a>${w.res[b.id] ? '<span class="chip resv">Réservé</span>' : `<button class="btn" data-act="reserve" data-id="${esc(b.id)}">Je l'offre</button>`}</div></div></article>`).join('') || none('La liste est vide pour l\'instant.')}</div>${S.live ? '' : '<p class="pad back"><a class="btn alt" href="#souhaits">Revenir à l\'appli</a></p>'}`; stuck();
+  ui.pub = sl; ui.w = w;
+  app.innerHTML = `<header class="ttl pubt"><h1>Faire plaisir à ${esc(w.name)}</h1><p>Réserve un livre pour éviter les doublons. ${esc(w.name)} ne verra rien dans son appli.</p></header><div class="pad" id="wls">${wishList()}</div>${S.live ? '' : '<p class="pad back"><a class="btn alt" href="#souhaits">Revenir à l\'appli</a></p>'}`; stuck();
 }
 
 /* ---------- rendu ---------- */
@@ -701,7 +714,7 @@ async function dress(b, e) {
   else try { const f = await C.jpeg(ph.out); await S.putEpub('cov-' + b.id, f); b.shot = Date.now(); shots.set(b.id, URL.createObjectURL(f)); } catch { toast('La photo n\'a pas pu être enregistrée.'); save(b); return false; }
   save(b); return true;
 }
-function put(b, st) { const n = { ...b, st, date: today(), added: today() }; delete n.score; delete n.because; delete n.lg; n.a = neat(n.a); delete n.elo; if (st === 'wish') n.prio = 2; if (get(n.id)) n.id += '-' + Date.now().toString(36); save(n); stored = true; return n; }
+function put(b, st) { ui.hold = null; const n = { ...b, st, date: today(), added: today() }; delete n.score; delete n.because; delete n.lg; n.a = neat(n.a); delete n.elo; if (st === 'wish') n.prio = 2; if (get(n.id)) n.id += '-' + Date.now().toString(36); save(n); stored = true; return n; }
 async function epub(file, k) {
   if (!file) return; if (!/\.epub$/i.test(file.name)) return toast('Il me faut un fichier .epub.'); if (file.size > 20e6) return toast('Fichier trop lourd : 20 Mo maximum.');
   toast('Lecture de l\'EPUB…'); let b = k === 'one' ? get(ui.id) : null;
@@ -752,6 +765,8 @@ const A = {
   st: d => { const b = cur(), was = b.st; if (was === d.v) return; if (was === 'pal' || was === 'wish') b.added ||= b.date; b.st = d.v; b.date = today(); ui.side = d.v === 'lu' ? 'lire' : ui.side; ui.edit = ui.rated = false; upd(b); if (was === 'wish') publish(); if (d.v === 'lu') { sheet.scrollTop = 0; toast('Et un de plus ! Note-le, puis va chercher sa relique.'); } },
   rate: d => { const b = cur(), n = +d.v; b.r = b.r === n ? n - .5 : b.r === n - .5 ? 0 : n; navigator.vibrate?.(15); ui.rated = true; upd(b); },
   take: d => { const b = [...results, ...ui.found, ...CATALOG].find(x => x.id === d.id), n = put(b, d.st); render(true); toast(`Ajouté : ${ST[d.st]}`); if (d.st === 'lu') return book(n.id); if ($('#res')) $('#res').innerHTML = results.map(hit).join(''); else author(b.a); }, sugg: d => { $('#sq').value = d.v; search(d.v); },
+  wln: d => { ui.hold = null; ui.wl.n = +d.v; reWish(); }, wls: () => { ui.hold = null; ui.wl.asc = !ui.wl.asc; reWish(); },
+  prio: d => { const b = get(d.id); if (!b || (b.prio || 1) === +d.v) return; ui.hold = ui.seen; b.prio = +d.v; save(b); reWish(); }, // le livre garde sa place sous le doigt ; le tri reprend au prochain passage
   bought: d => { const b = get(d.id); b.st = 'pal'; b.added = b.date = today(); save(b); publish(); render(true); toast('Il rejoint ta PAL.'); },
   edit: () => { keepAvis(); ui.edit = false; fiche(cur()); }, swap: () => { const f = $('#e-f'), l = $('#e-l'); [f.value, l.value] = [l.value, f.value]; }, prep: d => { const b = [...results, ...CATALOG].find(x => x.id === d.id); if (b) { stopCam(); ui.via = ''; fiche(b, true); } },
   tros: () => { ui.tro = true; render(true); }, tro: d => { const t = G.trophies(books, meta).find(t => t.n === d.v); show(`<div class="end"><div class="reveal">${medl(t, 'xl')}</div><h1>${t.x ? 'Trophée secret' : esc(t.n)}</h1><p>${t.x ? 'Tu sauras lequel en le gagnant.' : esc(t.d)}</p><p>${t.ok ? 'Gagné' : t.x ? '' : `${t.v.toLocaleString('fr-FR')} sur ${t.m.toLocaleString('fr-FR')}`}</p><button class="btn" data-act="close">Fermer</button></div>`, 'full dark'); },
@@ -782,12 +797,13 @@ document.addEventListener('input', e => { const t = e.target; if (t.id === 'wq')
 /** Recherche dans la PAL : le champ remonte en haut de l'écran, pour voir les résultats au-dessus du clavier */
 document.addEventListener('focusin', e => { if (e.target.id !== 'pq' || ui.seek) return; ui.seek = true; const l = $('.v-pal .lib'); l.classList.add('palq'); scrollTo({ top: scrollY + l.getBoundingClientRect().top - parseFloat(getComputedStyle($('.switch')).top), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'wl-k') { ui.hold = null; const k = e.target.value; ui.wl.k = k; ui.wl.asc = k === 'titre' || k === 'auteur'; return reWish(); }
   const t = e.target, f = t.id === 'f-pcr' ? 'pc' : t.dataset.f;
   if (t.id === 'name') { setMeta({ name: t.value.trim() || 'Moi' }); publish(); toast('Enregistré.'); } if (t.dataset.pays && t.value) { setMeta({ pays: { ...meta.pays, [t.dataset.pays]: t.value } }); render(true); toast('Tampon ajouté.'); }
   if (t.id === 'clip') kindle(t.files[0]); if (t.id === 'shotq') pagePhoto(t.files[0]); if (t.id === 'shots') backPhoto(t.files[0]); if (t.dataset.cover) photo(t.files[0], t.dataset.cover); if (t.dataset.epub) epub(t.files[0], t.dataset.epub);
   if (t.id === 'shot' && t.files[0]) { try { const im = await createImageBitmap(t.files[0]), r = await decode(im, im.width, im.height); r ? code(r) : toast('Aucun code-barres lisible sur cette photo.'); } catch { toast('Photo illisible.'); } }
   if (!f) return; const b = cur(); if (!b) return; if (f === 'cultura' && t.value && !isCultura(t.value.trim())) return toast('Il faut un lien https://www.cultura.com/…');
-  if (f === 'pc') { b.pc = Math.min(100, Math.max(0, +t.value || 0)); if (b.p) b.page = Math.round(b.pc * b.p / 100); } else if (f === 'page') { b.page = Math.max(0, +t.value || 0); delete b.pc; } else b[f] = f === 'prio' ? +t.value : t.value.trim();
+  if (f === 'pc') { b.pc = Math.min(100, Math.max(0, +t.value || 0)); if (b.p) b.page = Math.round(b.pc * b.p / 100); } else if (f === 'page') { b.page = Math.max(0, +t.value || 0); delete b.pc; } else b[f] = f === 'prio' ? +t.value : t.value.trim(); if (f === 'prio') ui.hold = null;
   if (f === 'pc' || f === 'page') b.date = today(); save(b); render(true); if (/^(pc|page|cultura)$/.test(f)) book(b.id);
 });
 document.addEventListener('submit', e => {
@@ -796,7 +812,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('submit', e => { if (e.target.id !== 'man') return; e.preventDefault(); const v = i => $('#m-' + i).value.trim(), i = v('i') ? isbn13(v('i')) : null; if (v('i') && !i) return toast('Cet ISBN n\'est pas valide.'); if (!v('s')) return toast('Choisis où le ranger.'); const o = { t: v('t'), a: v('a'), isbn: i }, h = books.find(x => same(x, o)), c = CATALOG.find(x => same(x, o)); if (h) { toast('Tu l\'as déjà.'); return book(h.id); } const n = put({ ...c, id: 'm-' + slug(o.t) + '-' + Date.now().toString(36), ...o, p: +v('p') || c?.p || null, g: c?.g || [] }, v('s')); (e.target.closest('.end2') ? dress(n, ph.e) : Promise.resolve()).then(() => { render(true); book(n.id); }); });
 for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, e => { const d = e.target.closest?.('[data-drop]'); if (n !== 'dragleave' && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); d?.classList.toggle('on', n === 'dragover'); if (n === 'drop' && d) epub(e.dataTransfer.files[0], d.dataset.drop); });
-sheet.addEventListener('close', () => { if ($('#f-note')) { keepAvis(); ui.edit = false; render(true); } stopCam(); held = ''; ui.neu = null; ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { ui.pq = ''; ui.seek = false; ui.rows = PAS; if (sheet.open) sheet.close(); render(); });
+sheet.addEventListener('close', () => { if ($('#f-note')) { keepAvis(); ui.edit = false; render(true); } stopCam(); held = ''; ui.neu = null; ph = null; if (qz) { render(true); } qz = null; document.body.append(tst); document.body.style.overflow = ''; }); addEventListener('hashchange', () => { ui.hold = null; ui.pq = ''; ui.seek = false; ui.rows = PAS; if (sheet.open) sheet.close(); render(); });
 desk.addEventListener('change', () => { if (ready && !location.hash.startsWith('#w-')) render(true); });
 sheet.addEventListener('pointerdown', e => { if (!desk.matches || e.target !== sheet) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) A.close(); });
 let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth !== rw) { rw = innerWidth; if (/accueil|biblio|pal/.test(tab()) && !location.hash.startsWith('#w-')) render(true); } });
@@ -804,6 +820,6 @@ let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); cheer(); window.boot?.ready(); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); cheer(); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
     why => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = gate(why); });
 })();

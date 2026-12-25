@@ -22,7 +22,7 @@ export function demoStore() {
     guests(cb) { cb(s.acc ??= []); },
     async guest(email, on) { s.acc = s.acc.filter(g => g.email !== email); if (on) s.acc.push({ email, at: new Date().toISOString().slice(0, 10) }); save(); this.guests(this.onGuests); },
     putEpub: (id, file) => tx('readwrite', o => o.put(file, id)), getEpub: id => tx('readonly', o => o.get(id)), delEpub: id => tx('readwrite', o => o.delete(id)),
-    async publish() { }, async wishlist() { return { name: s.meta.name, items: s.books.filter(b => b.st === 'wish'), res: s.res }; },
+    async publish() { }, async wishlist() { return { name: s.meta.name, items: s.books.filter(b => b.st === 'wish').map(b => ({ ...b, d: b.date || b.added })), res: s.res }; },
     async reserve(slug, id, by) { s.res[id] = { by }; save(); }, async resetRes() { s.res = {}; save(); },
     reset() { try { localStorage.removeItem(KEY); } catch { } location.reload(); }
   };
@@ -69,7 +69,7 @@ export async function fireStore() {
     async getEpub(id) { const q = await F.getDocs(chunks(id)); return q.empty ? null : new Blob(q.docs.map(d => d.data().b.toUint8Array()), { type: 'application/epub+zip' }); },
     async delEpub(id) { for (const d of (await F.getDocs(chunks(id))).docs) await F.deleteDoc(d.ref); },
     // Copie publique : seulement les champs utiles à qui veut offrir un livre.
-    publish: (m, items) => F.setDoc(wl(m.slug), { owner: uid, name: m.name, ids: items.map(b => b.id), items: items.map(b => ({ id: b.id, t: b.t, a: b.a, y: b.y || null, isbn: b.isbn || null, cover: b.cover || null, v: b.v || null, col: b.col || null, cultura: b.cultura || null, prio: b.prio || 1, wn: b.wn || '' })) }),
+    publish: (m, items) => F.setDoc(wl(m.slug), { owner: uid, name: m.name, ids: items.map(b => b.id), items: items.map(b => ({ id: b.id, t: b.t, a: b.a, y: b.y || null, isbn: b.isbn || null, cover: b.cover || null, v: b.v || null, col: b.col || null, cultura: b.cultura || null, prio: b.prio || 1, wn: b.wn || '', nf: b.nf || null, d: b.date || b.added || null })) }),
     async wishlist(slug) { const d = await F.getDoc(wl(slug)); if (!d.exists()) return null; const q = await F.getDocs(res(slug)); return { ...d.data(), res: Object.fromEntries(q.docs.map(x => [x.id, x.data()])) }; },
     reserve: (slug, id, by) => F.setDoc(F.doc(res(slug), id), { by, at: F.serverTimestamp() }),
     async resetRes(slug) { for (const d of (await F.getDocs(res(slug))).docs) await F.deleteDoc(d.ref); }
