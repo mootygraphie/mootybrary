@@ -49,7 +49,7 @@ export const relic = b => crafted(b) || (m => ({ t: b.t, n: m.n, h: 262, s: m.s 
 export const taken = (books, me) => books.reduce((m, b) => { const k = b !== me && (crafted(b)?.k || (!crafted(b) && b.mo)); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map());
 export const choose = (b, texts, books, themes) => pick(b, texts, taken(books, b), themes);
 export const METAL = ['', 'Bronze', 'Argent', 'Or'];
-export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg></span>`;
+export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg>${tier ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
 
 // Cinq questions par livre : question > bonne réponse / autres / autres / autres
 const Q = `L'Horreur à Dunwich@Lovecraft|Qu'a d'anormal le petit Wilbur Whateley ?>Il grandit beaucoup trop vite/Il ne parle à personne/Il est aveugle de naissance/Il a une peur panique de l'eau|Quel livre interdit cherche-t-il à la bibliothèque ?>Le Nécronomicon/La Bible/Le Livre des morts/L'Odyssée|Qu'est-ce qui tue Wilbur ?>Un chien de garde/La foudre/Une balle perdue/Un poison|Qu'a d'effrayant la créature qui ravage Dunwich ?>Elle est invisible/Elle parle latin/Elle crache du feu/Elle vole|Qui était en fait cette créature ?>Le frère jumeau de Wilbur/Le grand-père de Wilbur/Un ours/Un ancien prêtre

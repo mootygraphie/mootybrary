@@ -98,3 +98,18 @@ export function fromText(b, chapters) {
   let alt = mix(OTHER.filter(x => !norm(b.a).includes(x[1])).map(x => x[0])); for (const q of ['Laquelle de ces scènes vient de ce livre ?', 'Quelle autre scène en fait partie ?', 'Et parmi celles-là ?']) if (o.length < 5) { const e = mix(scenes.filter(e => !e.used))[0]; if (e) { e.used = 1; { const l = alike(e.s, alt); alt = alt.filter(x => !l.includes(x)); add(q, e.s, l); } } }
   return o.map(q => ({ q: dot(q.q), ok: dot(q.ok), a: q.a.map(dot) }));
 }
+
+/* ---------- des phrases pour l'écran d'ouverture ---------- */
+/** La première phrase du roman, telle qu'elle est écrite, ou '' si le début ne s'y prête pas (dialogue, lettre, préface) */
+export function incipit(chapters) {
+  const body = chapters.map(c => plain(c).replace(/[ \t]+/g, ' ').replace(/(?<!\p{L})(MM?|Mr|Mrs|Dr|St)\. (?=\p{Lu})/gu, '$1\u2024 ')).filter(c => c.length > 1500 && !/ISBN|©|copyright|dépôt légal|du même auteur|remerciements|table des matières|préface|avant-propos|introduction|avertissement|note (?:de|du|sur)|biographie/i.test(c.slice(0, 500)));
+  if (!body.length || !isFr(body.join('\n').slice(0, 9e3))) return '';
+  for (const p of body[0].split('\n').map(s => s.trim()).slice(0, 60)) {
+    if (p.length < 60 || !/[.!?…:»]$/.test(p) || !/\p{Ll}{3}/u.test(p)) continue;
+    const l = p.split(/(?<=[.!?…])\s+(?=[\p{Lu}«—–])/u); let s = l.shift(); while (l.length && s.length < 35) s += ' ' + l.shift();
+    return s.length >= 30 && s.length <= 260 && /^\p{Lu}/u.test(s) && /[.!?…]$/.test(s) && !/[«»“”"\[\]*_]|—|–|\u2024$/.test(s) ? s.replaceAll('\u2024', '.') : '';
+  }
+  return '';
+}
+/** Une citation gardée, raccourcie à ses premières phrases si elle est longue */
+export const excerpt = q => { q = q.replace(/\s+/g, ' ').trim().replace(/^[«"“]\s*|\s*[»"”]$/g, ''); if (q.length >= 12 && q.length <= 200) return q; let s = ''; for (const x of q.split(/(?<=[.!?…])\s+/)) { if ((s + ' ' + x).length > 200) break; s += (s ? ' ' : '') + x; } return s.length >= 25 ? s : ''; };

@@ -1,0 +1,21 @@
+// L'écran d'ouverture, avant que l'appli soit prête. Les phrases viennent de la dernière visite, gardées sur l'appareil.
+(() => {
+  const box = document.getElementById('boot'), say = document.getElementById('say'), KEY = 'mootyphr';
+  let from = 0, need = 0, end = null, timer;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { } };
+  const close = () => { clearTimeout(timer); if (box.hidden || box.classList.contains('off')) return; box.classList.add('off'); setTimeout(() => { box.hidden = true; box.classList.remove('off'); }, 420); };
+  function play(again) {
+    const m = read(), l = m.l || [], pub = location.hash.startsWith('#w-'), x = !pub && l.length ? l[(m.n || 0) % l.length] : null; box.dataset.c = m.c || 'rose'; clearTimeout(timer); box.classList.remove('off'); box.hidden = false; say.textContent = ''; from = performance.now();
+    const p = document.createElement('p'); p.className = 'wm'; p.textContent = 'Mootybrary';
+    if (x) {
+      const w = x.q.split(' '), q = document.createElement('blockquote'), c = document.createElement('cite'), v = Math.min(.07, 1.3 / w.length); say.style.setProperty('--v', v + 's'); say.style.setProperty('--n', w.length); if (x.q.length > 120) q.className = 'long';
+      w.forEach((t, i) => { const s = document.createElement('span'); s.style.setProperty('--i', i); s.textContent = t; q.append(s, ' '); }); c.textContent = x.t + (x.a ? ', ' + x.a : ''); say.append(q, c); write({ ...m, n: (m.n || 0) + 1 });
+    } else say.append(p);
+    let seen; try { seen = sessionStorage.getItem('mootyvu'); sessionStorage.setItem('mootyvu', '1'); } catch { }
+    need = again ? 0 : seen ? 0 : x ? Math.min(4400, 2200 + x.q.length * 14) : 1300; end = again ? 1 : null;
+  }
+  // Un toucher suffit pour entrer, dès que l'appli est prête
+  box.addEventListener('click', () => { need = 0; if (end) close(); });
+  window.boot = { ready() { if (end) return; end = 1; timer = setTimeout(close, Math.max(0, need - (performance.now() - from))); }, keep(l, c) { const m = read(); write({ l, c, n: l.length ? (m.n || 0) % l.length : 0 }); }, forget() { try { localStorage.removeItem(KEY); } catch { } }, play: () => play(true) };
+  play();
+})();
