@@ -22,7 +22,7 @@ Les Furtifs|Furtif pétrifié|85|<path class="b" d="M10 50c-4-16 6-24 16-24 2-10
 1984|Télécran|8|<rect class="b" x="4" y="8" width="56" height="40" rx="4"/><rect class="c" x="9" y="13" width="46" height="30"/><path class="a" d="M12 28q20-20 40 0-20 20-40 0z"/><circle class="c" cx="32" cy="28" r="6"/><path class="b" d="M22 52h20l4 8H18z"/>
 Fahrenheit 451|Salamandre|22|<path class="b" d="M34 2c4 12 20 18 18 38S28 66 16 54 12 30 20 22c0 8 4 10 6 10 4-10 0-18 8-30z"/><path class="a" d="M34 28c2 8 10 12 8 20s-16 10-18 0 8-10 10-20z"/><path class="l" d="M32 40v14"/>
 La Nuit des temps|Sphère d'or|46|<circle class="b" cx="32" cy="30" r="24"/><path class="a" d="M32 6a24 24 0 0 0 0 48 34 34 0 0 1 0-48z"/><path class="c" d="M8 56q12-8 24-2t24 0v8H8z"/><path class="l" d="M10 24h44M10 36h44"/>
-Des fleurs pour Algernon|Algernon|350|<path class="a" d="M14 44c0-14 10-22 22-20s18 14 16 24H18q-4 0-4-4z"/><circle class="b" cx="36" cy="18" r="8"/><circle class="b" cx="50" cy="24" r="7"/><circle class="c" cx="46" cy="36" r="2.500"/><path class="l" d="M14 46Q2 48 6 34M56 40l6-1M56 43l6 3"/><path class="c" d="M50 42h6v4h-6z"/>
+Des fleurs pour Algernon|Algernon|350|<path class="c" d="M0 0h64v3.500H0zM0 0h3.500v40H0zM0 60.500h64V64H0zM60.500 14H64v50h-3.500zM11 10h30v3.500H11zM11 10h3.500v18H11zM50 0h3.500v24H50zM42 20.500h11.500V24H42zM11 51h34v3.500H11zM41.500 51H45v13h-3.500zM52 34h12v3.500H52z"/><path class="a" d="M1 47q8-3 13 0c0-13 9-20 18-18.500 10 1.500 16 9 18 17.500-1 3-3 4-6 4H20q-5 0-5-1.500-6-2.500-13 .5z"/><circle class="b" cx="29" cy="26" r="7.500"/><circle class="b" cx="41" cy="27.500" r="6"/><circle class="a" cx="29" cy="26" r="3.800"/><circle class="c" cx="42.500" cy="40" r="2.400"/>
 Le Guide du voyageur galactique|Serviette|165|<path class="b" d="M14 8h36v44H14z"/><path class="a" d="M14 8h12v44H14z"/><path class="c" d="M14 40h36v5H14zM10 5h44v5H10z"/><path class="l" d="M17 52v7M23 52v7M29 52v7M35 52v7M41 52v7M47 52v7M28 20v8h6M34 18v14M38 20h6v5l-6 5h6"/>
 Chroniques martiennes|Masque martien|38|<path class="b" d="M12 14q20-14 40 0c2 20-6 40-20 46C18 54 10 34 12 14z"/><path class="a" d="M12 14q10-7 20-7v53C18 54 10 34 12 14z"/><path class="c" d="m17 26 12 5-3 7q-8-2-9-12zM47 26l-12 5 3 7q8-2 9-12zM28 48h8l-4 4z"/>
 Le Crime de l'Orient-Express|Moustache de Poirot|24|<path class="c" d="M32 30c-6-8-14-4-18 2S4 36 4 28c-4 12 4 20 14 18s12-6 14-10c2 4 4 8 14 10s18-6 14-18c0 8-6 10-10 4s-12-10-18-2z"/><path class="a" d="M14 10h36v5H14z"/><path class="b" d="M20 4h24v6H20z"/>
@@ -193,7 +193,9 @@ export const sameStory = (b, t, a) => norm(a).includes(norm(b.a).split(' ').at(-
 export const written = b => find(b, QUIZ);
 function find(b, M) {
   const by = norm(b.a || ''), of = k => M.get(k)?.find(x => x.w.some(w => w && by.includes(w)))?.e, k = norm(b.t), all = M.get(k), P = parts(b.t), i = P.findLastIndex(p => !DULL.test(p));
-  return of(k) || ((!by || by === 'auteur inconnu') && all?.length === 1 ? all[0].e : null) || i >= 0 && of(P[i]) || null;
+  // Un long titre n'appartient qu'à un livre : l'auteur mal orthographié ou remplacé par le traducteur ne gêne pas. Toute édition d'« Algernon » a sa souris.
+  const solo = k => { const l = M.get(k); return k.split(' ').length > 3 && l?.length === 1 ? l[0].e : null; };
+  return of(k) || ((!by || by === 'auteur inconnu') && all?.length === 1 ? all[0].e : null) || i >= 0 && of(P[i]) || solo(k) || (/\balgernon\b(?! blackwood)/.test(k) ? solo('des fleurs pour algernon') : null) || null;
 }
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ready = q => ({ ...q, a: mix(q.a) });
