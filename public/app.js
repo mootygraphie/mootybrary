@@ -84,11 +84,21 @@ const setMeta = o => { Object.assign(meta, o); S.meta(meta); cheer(); };
 const lus = () => of('lu').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 const more = b => `<button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}">${cv(b)}${stars(b.r)}</button>`;
 const fit = (t, max, k) => `font-size:${Math.round(Math.min(max, k / Math.max(...t.split(/[\s-]+/).map(w => w.length), Math.sqrt(t.length) * 1.5)))}px`;
+/** Les trois chiffres de l'accueil : livres lus en grand, pages et moyenne à côté */
+function figures(lu, r) {
+  const Y = today().slice(0, 4), n = lu.filter(b => b.date?.startsWith(Y)).length, p = lu.reduce((n, b) => n + (b.p || 0), 0), m = r.length ? r.reduce((n, b) => n + b.r, 0) / r.length : 0;
+  return `<a class="chf" href="#stats" aria-label="${pl(lu.length, 'livre')} ${lu.length > 1 ? 'lus' : 'lu'}, ${p} pages, moyenne ${mean(lu)}. Voir toutes mes stats"><span class="c1${lu.length > 99 ? ' lg' : ''}"><b>${lu.length}</b><span>${lu.length > 1 ? 'livres lus' : 'livre lu'}</span>${n ? `<small>dont ${n} en ${Y}</small>` : ''}</span><span class="c2${p > 99999 ? ' lg' : ''}"><b>${p.toLocaleString('fr-FR')}</b><span>pages</span></span><span class="c3"><b>${mean(lu)}</b><span class="moy"><i style="width:${m * 20}%">★★★★★</i>★★★★★</span><span>de moyenne</span></span></a>`;
+}
+/** Tiroirs : un aperçu de ce qu'il y a dedans, pas seulement un nombre */
+function drawers() {
+  const Y = String(new Date().getFullYear()), loan = books.filter(b => b.loan), q = books.flatMap(b => b.quotes || []), ep = books.filter(b => b.epub), yr = lus().filter(b => b.date?.startsWith(Y)), peek = l => l.length ? `<span class="pk n${Math.min(3, l.length)}" aria-hidden="true">${l.slice(0, 3).map(b => `<i>${cv(b)}</i>`).join('')}</span>` : '';
+  const D = [['loans', 'Prêtés', loan.length, loan.length ? `chez ${loan[0].loan.to}${loan.length > 1 ? '…' : ''}` : 'Tout est chez toi', peek(loan)], ['quotes', 'Citations', q.length, q.length ? '' : 'Garde un passage', q.length ? `<q>${esc(q.at(-1))}</q>` : ''], ['epubs', 'EPUB', ep.length, ep.length ? (ep.length > 1 ? 'fichiers rangés' : 'fichier rangé') : 'Range un fichier', peek(ep)], ['retro', 'Rétrospective', Y, yr.length ? '' : 'Ton année', peek(yr)]];
+  return `<div class="tir">${D.map(([a, t, n, s, x], i) => `<button data-act="${a}" class="${a}" style="${tone([2, 3, 4, 0][i])}"><span>${t}</span><b>${n}</b>${s ? `<small>${esc(s)}</small>` : ''}${x}</button>`).join('')}</div>`;
+}
 function home() {
   const cur = of('cours').sort((a, b) => (b.date || '').localeCompare(a.date || '')), lu = lus(), r = lu.filter(b => b.r);
   return `<section class="hm">${cur.length ? `<div class="nows${cur.length > 1 ? ' many' : ''}">${cur.map(b => `<button class="now" data-act="open" data-id="${esc(b.id)}" style="${tint(b)}"><strong style="${fit(b.t, 34, 440)}">${esc(b.t)}</strong><span class="nw"><span class="nat">${cv(b)}</span><span class="ni"><span>${esc(b.a)}</span><b>${pct(b)}<small>%</small></b><span class="bar"><i style="width:${pct(b)}%"></i></span><span>${b.p ? `page ${Math.round(b.page ?? pct(b) * b.p / 100)} sur ${b.p}` : 'en cours'}</span></span></span></button>`).join('')}</div>` : '<a class="now idle" href="#pal"><strong>On lit quoi ?</strong><span>Choisis dans ta pile à lire</span></a>'}
-  ${lu.length ? `<div class="pad"><h2>Récemment lus</h2><div class="reel">${lu.slice(0, 12).map(more).join('')}</div></div>` : ''}
-  <a class="trio" href="#stats" aria-label="Voir toutes mes stats"><p><b>${lu.length}</b>${lu.length > 1 ? 'lus' : 'lu'}</p><p><b>${mean(lu)}</b>moyenne</p><p><b>${lu.reduce((n, b) => n + (b.p || 0), 0).toLocaleString('fr-FR')}</b>pages</p></a></section>`;
+  ${lu.length ? `${figures(lu, r)}<div class="pad"><h2>Derniers lus</h2><div class="last">${lu.slice(0, 5).map(b => `<button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}, ${esc(b.a)}${b.r ? `, ${dec(b.r)} sur 5` : ''}">${cv(b)}<span>${b.r ? dec(b.r) + ' <i>★</i>' : ''}</span></button>`).join('')}</div></div>` : ''}</section>`;
 }
 const desk = matchMedia('(min-width:760px) and (min-height:500px)'), wide = () => desk.matches ? Math.min(1120, document.documentElement.clientWidth - 80) : Math.min(480, document.documentElement.clientWidth) - 40;
 /** Relique gagnée, posée en bas de la couverture : ombre ou dégradé derrière, reflet devant */
@@ -156,13 +166,12 @@ const hue = b => { const [h, s, l] = flat(b); return s < 30 ? 400 + l : h; };
 
 const V = {
   biblio() {
-    const loans = books.filter(b => b.loan).length, q = books.reduce((n, b) => n + (b.quotes?.length || 0), 0), ep = books.filter(b => b.epub).length;
     if (!of('lu').length && !of('cours').length) return `<section class="hm hello"><div class="gc">${CATALOG.filter(c => c.v).slice(0, 9).map(cv).join('')}</div><h1>L'étagère est à toi</h1><p>Commence par le dernier livre que tu as aimé. Trois ou quatre notes suffisent pour lancer les recommandations et les quiz.</p>${addBtn('Ajouter mon premier livre')}<button class="btn alt" data-act="add" data-v="kindle">Importer depuis mon Kindle</button></section>`;
     return `${home()}
     <section class="lib"><div class="switch" role="group" aria-label="Affichage">${[['vitrine', 'Vitrine', 'M3 20h18M5 20V9h5v11M14 20V5h5v15'], ['accordeon', 'Accordéon', 'M4 4v16M8 4v16M12 4h8v16h-8z'], ['mosaique', 'Mosaïque', 'M4 4h9v9H4zM16 4h4v4h-4zM16 11h4v4h-4zM4 16h4v4H4zM11 16h9v4h-9z'], ['carrousel', 'Carrousel', 'M8 4h8v16H8zM4 7v10M20 7v10'], ['journal', 'Journal', 'M6 4v16M10 5h10v5H10zM10 14h10v5H10z'], ['auteurs', 'Auteurs', '']].map(([v, t, d]) => `<button data-act="view" data-v="${v}" aria-pressed="${ui.view === v}" aria-label="${t}">${d ? ic(d) : I.user}<span>${t}</span></button>`).join('')}</div>
     <div class="libh"><span>${pl(of('lu').length, 'livre')}</span><button data-act="find" aria-pressed="${ui.find}">${I.find}Filtrer</button></div>
     ${ui.find ? `<div class="pad stack"><input id="q" type="search" placeholder="Titre ou auteur" aria-label="Filtrer" value="${esc(ui.q)}">${ui.view === 'auteurs' ? '' : (ui.view === 'journal' ? '' : chips('sort', [['date', 'Récents'], ['note', 'Mieux notés'], ['titre', 'A à Z'], ['couleur', 'Par couleur']], ui.sort)) + chips('withpal', [['', 'Lus seulement'], ['1', 'Avec la PAL en gris']], ui.pal ? '1' : '')}</div>` : ''}<div id="list">${library()}</div></section>
-    <section class="pad"><h2>Dans mes tiroirs</h2><div class="tiles">${[['loans', 'Qui a mon livre ?', loans], ['quotes', 'Citations', q], ['epubs', 'EPUB', ep], ['retro', 'Rétrospective', new Date().getFullYear()]].map(([a, t, n]) => `<button data-act="${a}"><b>${n}</b>${t}</button>`).join('')}</div>${S.live ? '' : '<p class="mut" style="margin-top:16px">Livres, notes et reliques d\'exemple. Ce que tu modifies reste dans ce navigateur.</p>'}</section>`;
+    <section class="pad"><h2>Mes tiroirs</h2>${drawers()}${S.live ? '' : '<p class="mut" style="margin-top:16px">Livres, notes et reliques d\'exemple. Ce que tu modifies reste dans ce navigateur.</p>'}</section>`;
   },
   pal() {
     const l = of('pal'), d = diet(books), n = recommend(books, [...CATALOG, ...ui.found], meta.no).length;
