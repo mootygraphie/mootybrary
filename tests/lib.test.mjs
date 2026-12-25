@@ -159,3 +159,8 @@ test('reliques : chaque livre écrit a son objet, et un mot isolé ne décide pa
   assert.ok(!G.crafted({ t: 'Dark Matter', a: 'Michelle Paver' })); assert.equal(c('Zzz', [], ['Dinosaurs, fiction', 'Fiction']), 'dino');
   assert.notEqual(c('Zzz', ['Ils marchent au bord du lac et de la rivière.']), 'poisson'); assert.equal(c('Zzz', ['Des dinosaures attaquent près du lac.']), 'dino');
 });
+
+test('la série du quiz retombe à zéro après un jour manqué', () => {
+  const m = { days: ['2026-12-30', '2026-12-31'], streak: 2 };
+  assert.equal(G.streakNow(m, '2026-12-31'), 2); assert.equal(G.streakNow(m, '2027-01-01'), 2); assert.equal(G.streakNow(m, '2027-01-02'), 0); assert.equal(G.streakNow({}, '2027-01-02'), 0);
+});

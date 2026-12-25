@@ -255,6 +255,11 @@ export function defis(books, meta, now = new Date()) {
   const P = [['Finir un livre de moins de 300 pages', lu.filter(b => b.p && b.p < 300).length, 1], ['Finir un livre d\'un auteur jamais lu', lu.filter(b => !before.has(norm(who(b.a)))).length, 1], ['Sortir un livre qui attend depuis 3 mois', old, 1], ['Finir un livre d\'avant 1970', lu.filter(b => b.y && b.y < 1970).length, 1]];
   return [['Finir 2 livres', lu.length, 2], P[h % 4], P[(h + 1 + (h >> 4) % 3) % 4], ['Gagner 2 reliques', books.filter(b => b.won?.startsWith(m)).length, 2], ['Jouer 5 quiz du jour', (meta.days || []).filter(d => d.startsWith(m)).length, 5]].map(([n, v, k]) => ({ n, v: Math.min(v, k), m: k, ok: v >= k }));
 }
+/** Série encore vivante : jouée aujourd'hui ou hier, sinon elle est retombée à zéro */
+export function streakNow(meta, day) {
+  const last = (meta.days || []).at(-1); if (!last) return 0; const gap = Math.round((new Date(day + 'T12:00') - new Date(last + 'T12:00')) / 864e5);
+  return gap <= 1 ? meta.streak || 0 : 0;
+}
 /** Résultat d'un quiz du jour : met à jour la série */
 export function played(meta, day, ok) {
   const days = meta.days || [], y = new Date(day + 'T12:00'); y.setDate(y.getDate() - 1);

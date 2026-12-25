@@ -44,6 +44,21 @@ let chr; function cheer() {
     setMeta({ tro: [...(old || []), ...neu] }); if (old) toast(neu.length > 1 ? `${neu.length} nouveaux trophées : ${neu.join(', ')}` : `Nouveau trophée : ${neu[0]}`); if (tab() === 'jouer' && !sheet.open) render(true);
   }, 2600);
 }
+/** Case du quiz du jour : la note et le temps avant le prochain une fois joué, la reprise ou le départ sinon */
+const FLAME = '<svg viewBox="0 0 22 26" aria-hidden="true"><path fill="#3a2080" d="M11.500 1c1 5 8.500 8 8.500 15a9 9 0 0 1-18 0c0-4 2-6 3.500-8 .5 2 1.500 3 2.500 3.500C8 7 9 3.500 11.500 1z"/><path fill="var(--p)" d="M11 14c.5 2.500 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z"/></svg>';
+function dayCard(lu, done) {
+  const q = !done && meta.dq?.d === today() && meta.dq.qs?.length ? meta.dq : null, n = G.streakNow(meta, today()), ok = meta.dayOk;
+  const log = done ? meta.dayLog || Array.from({ length: 5 }, (_, i) => i < ok ? 'ok' : '') : q?.log || [], txt = !lu.length ? 'Termine un livre pour débloquer les questions' : q ? `Question<br>${Math.min(q.i + 1, q.qs.length)} sur ${q.qs.length}` : done ? 'Joué' : 'Cinq questions t\'attendent';
+  return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${FLAME}${pl(n, 'jour')} de suite</span>` : ''}</span>
+    <span class="dmid${done && ok != null ? ' fin' : ''}">${done && ok != null ? `<span class="dbig">${ok}<small>/ 5</small></span>` : `<strong>${txt}</strong>`}${lu.length ? `<span class="dbar" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${log[i] || ''}"></i>`).join('')}</span>` : ''}</span>
+    ${done ? `<span class="dclk"><span>Prochain quiz dans</span><b id="dclk">${left()}</b></span>` : lu.length ? `<span class="dgo">${q ? 'Reprendre' : 'Jouer'}</span>` : ''}</button>`;
+}
+/** Temps restant jusqu'à minuit, heure du téléphone */
+function left() {
+  const d = new Date(), s = Math.max(0, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 1000)), z = n => String(n).padStart(2, '0');
+  return `${z(s / 3600 | 0)}<small>h</small>${z(s % 3600 / 60 | 0)}<small>min</small>${z(s % 60)}<small>s</small>`;
+}
+let shown = today(); setInterval(() => { const c = $('#dclk'); if (c) c.innerHTML = left(); if (shown !== today() && !sheet.open && ready && !document.hidden) { shown = today(); if ($('.daily')) render(true); } }, 1000);
 const tone = i => `--c:var(--k${i});--t:${i > 2 ? `var(--kt${i})` : '#fff'}`;
 const cyc = (s, i) => tone(+s[i % s.length]), tint = b => cyc('0201', hash(b.id));
 /** Même image, à la taille utile */
@@ -126,7 +141,7 @@ const V = {
   jouer() {
     const L = G.level(books, meta), lu = lus(), done = (meta.days || []).at(-1) === today(), D = G.defis(books, meta), T = G.trophies(books, meta);
     return `<header class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h1>${esc(L.name)}</h1><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></header>
-    <section class="pad stack o1"><button class="act long daily" ${done ? 'disabled' : ''} data-act="daily" style="${tone(3)}"><strong>${done ? 'Quiz du jour joué' : 'Quiz du jour'}</strong><span>${lu.length ? done ? `${meta.dayOk == null ? '' : `${meta.dayOk} sur 5. `}Cinq nouvelles questions demain.` : meta.dq?.d === today() ? 'Tu as commencé, reprends où tu en étais.' : 'Cinq questions sur les livres que tu as lus.' : 'Termine un livre pour débloquer les questions.'}</span><b class="flame">${meta.streak || 0}<small>${(meta.streak || 0) > 1 ? 'jours' : 'jour'}</small></b></button></section>
+    <section class="pad stack o1">${dayCard(lu, done)}</section>
     ${podium(lu)}
     ${towin(lu)}
     <section class="pad o4"><h2>Défis du mois <span>${D.filter(d => d.ok).length} / ${D.length}</span></h2><ul class="defis">${D.map(d => `<li class="${d.ok ? 'ok' : ''}"><i>★</i><span>${esc(d.n)}</span><b>${d.v}/${d.m}</b></li>`).join('')}</ul></section>
@@ -330,7 +345,7 @@ function endQuiz() {
     const r = G.relic(b), t = G.tier(ok), better = t > (b.medal || 0); delete b.qz; if (better) { b.medal = t; b.won = today(); } if (b.medal === 3) delete b.lock; else b.lock = Date.now() + 7 * 864e5; const back = b.lock && new Date(b.lock).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); save(b); setMeta({ quizOk: (meta.quizOk || 0) + ok });
     h = t ? `<div class="reveal">${G.medal(r, Math.max(t, b.medal || 0), 'xl')}</div><h1>${esc(r.n)}</h1><p>${better ? `Relique en ${G.METAL[t].toLowerCase()}` : `Tu l'as déjà en ${G.METAL[b.medal].toLowerCase()}`} · ${ok} sur ${qs.length}</p><button class="btn" data-act="close">La poser sur l'étagère</button>${b.medal < 3 ? `<p class="mut">Pour viser l'or, reviens ${back}.</p>` : ''}` : `<div class="reveal shut">${M.lock}</div><h1>${ok} sur ${qs.length}</h1><p>Il en fallait trois. Le quiz se ferme une semaine, retour ${back}.</p><button class="btn" data-act="close">D'accord</button>`;
   } else {
-    setMeta({ ...G.played(meta, today(), ok), dq: null, dayOk: ok });
+    setMeta({ ...G.played(meta, today(), ok), dq: null, dayOk: ok, dayLog: qz.log?.length === qs.length ? qz.log : null });
     h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}</p><button class="btn" data-act="close">Terminer</button>`;
   }
   const L = G.level(books, meta); qz = null; render(true);
