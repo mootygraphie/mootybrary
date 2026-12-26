@@ -83,7 +83,9 @@ const S = {
   souhait: ['souhaits', [open('L\'Éveil du Léviathan'), to('#sum', 70)], ['#f-prio', '#f-wn', '#f-cultura'], 700],
   proches: ['w-mooty', [wait(400), p => p.evaluate(() => scrollTo(0, 130))], ['.wlb .chip', '[data-act="reserve"]', '.resv'], 880],
   compte: ['compte', [], ['#vol-reglages', '#vol-stats', '#vol-retro', '[data-act="aide"]', '#vol-sortie'], 620],
-  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['.cls', '[data-act="theme"]', '#ro-f', '#ro-p', '#ro-c', '#name'], 1580],
+  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['#ro-g', '.cls', '[data-act="theme"]', '#ro-f', '#ro-p', '#ro-c', '#name'], 1900],
+  royaume: ['compte', [act('volet', 'reglages'), act('genre', 'fantasy'), p => p.evaluate(() => { location.hash = 'accueil'; }), wait(900), p => p.evaluate(() => scrollTo(0, 0)), wait(300)], [], 780],
+  symboles: ['compte', [act('volet', 'reglages'), act('genre', 'fantasy'), wait(900), h2('Symbole', 30)], ['#ro-c', '.evo'], 450],
   nuit: ['accueil', [p => p.evaluate(() => { document.documentElement.dataset.theme = 'nuit'; document.documentElement.dataset.c = 'menthe'; })], [], 780],
   stats: ['compte', [act('volet', 'stats'), wait(500), to('.sts', 70)], ['[data-act="year"]', '.cols'], 682],
   retro: ['compte', [act('volet', 'retro'), act('retro'), tap('.z.r'), tap('.z.r')], [], 780]

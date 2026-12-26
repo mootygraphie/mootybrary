@@ -3,6 +3,7 @@ import { norm, hash, who, spellings } from './lib.js';
 import { CATALOG } from './data.js';
 import { fromPlot, fromText } from './plot.js';
 import { MOTIFS, SPECS, pick } from './relics.js';
+import { theme } from './themes.js';
 const last = s => norm(s.split(/\s*:\s*/).at(-1)), WHO = new Map(), ALIAS = [['La Couleur venue d\'ailleurs', 'La Couleur tombée du ciel'], ['L\'Ombre immémoriale', 'Dans l\'abîme du temps'], ['Celui qui chuchotait', 'Celui qui chuchotait dans les ténèbres'], ['Le Chuchoteur dans les ténèbres', 'Celui qui chuchotait dans les ténèbres'], ['L\'Abomination de Dunwich', 'L\'Horreur à Dunwich'], ['Le Cauchemar d\'Innsmouth et autres nouvelles', 'Le Cauchemar d\'Innsmouth'], ['Le Tour du monde en 80 jours', 'Le Tour du monde en quatre-vingts jours'], ['20 000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['20000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['L\'Étrange Cas du Dr Jekyll et de Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Docteur Jekyll et Mister Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Dr Jekyll et Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Frankenstein ou le Prométhée moderne', 'Frankenstein'], ['Les aventures d\'Alice au pays des merveilles', 'Alice au pays des merveilles'], ['Player One', 'Ready Player One'], ['Catching Fire', 'Hunger Games : L\'Embrasement'], ['Révélation : Wayward Pines, T1', 'Wayward Pines, T1 : Révélation'], ['Révélation', 'Wayward Pines, T1 : Révélation'], ['Rébellion', 'Rébellion : Wayward Pines, T2'], ['Destruction', 'Destruction : Wayward Pines, T3'], ['The Hunger Games', 'Hunger Games'], ['Fantastic Voyage', 'Le Voyage fantastique'], ['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner'], ['Dix petits nègres', 'Ils étaient dix'], ['Le Seigneur des anneaux : La Fraternité de l\'anneau', 'La Communauté de l\'anneau'], ['La Fraternité de l\'anneau', 'La Communauté de l\'anneau']];
 // titre | nom de la relique | teinte | dessin 64×64 (a clair, b moyen, c sombre, l trait)
 const R = `Dune|Ver des sables|32|<path class="b" d="M4 50q14-10 28-4t28-2v14H4z"/><path class="a" d="M18 48C14 26 26 10 40 12s18 16 10 34l-10 3c6-12 6-22-2-23s-10 10-8 21z"/><path class="c" d="M36 12c10-4 22 4 20 16-6 4-18 0-20-16z"/><path class="l" d="m40 15 4 5 1-6M48 17l1 6 4-4M22 32l9 2M20 40l10 1M44 40l8 2"/>
@@ -228,7 +229,7 @@ const RANKS = ['Lecteur de soute', 'Mousse des marges', 'Cartographe de pages', 
 export function level(books, meta) {
   const lu = books.filter(b => b.st === 'lu'), xp = lu.reduce((n, b) => n + XP.read + Math.round((b.p || 0) / 10) + (b.medal || 0) * XP.rel, 0) + (meta.quizOk || 0) * 10 + (meta.rec?.xp || 0);
   let n = 1, need = 250, left = xp; while (left >= need) { left -= need; n++; need = 250 + n * 90; }
-  return { xp, n, left, need, name: RANKS[Math.min(RANKS.length - 1, (n - 1) / 1.5 | 0)] };
+  return { xp, n, left, need, name: (theme(meta)?.rangs || RANKS)[Math.min(RANKS.length - 1, (n - 1) / 1.5 | 0)] };
 }
 /** Un trophée gagné le reste (meta.tro). `x` : secret tant qu'il n'est pas gagné. */
 export function trophies(books, meta) {

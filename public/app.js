@@ -6,6 +6,7 @@ import * as G from './game.js';
 import * as W from './gains.js';
 import * as K from './collections.js';
 import * as D from './decors.js';
+import { THEMES, theme, icone, symboles, symbole, etape, PALIERS } from './themes.js';
 import { incipit, excerpt, misnamed } from './plot.js';
 import { demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
 
@@ -51,10 +52,12 @@ let chr; function cheer() {
 }
 /** Case du quiz du jour : la note et le temps avant le prochain une fois joué, la reprise ou le départ sinon */
 const FLAME = '<svg viewBox="0 0 22 26" aria-hidden="true"><path fill="#3a2080" d="M11.500 1c1 5 8.500 8 8.500 15a9 9 0 0 1-18 0c0-4 2-6 3.500-8 .5 2 1.500 3 2.500 3.500C8 7 9 3.500 11.500 1z"/><path fill="var(--p)" d="M11 14c.5 2.500 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z"/></svg>';
+/** Symbole de la série : celui du thème, qui évolue avec les jours, sinon la comète choisie ou la flamme */
+const serie = n => { const t = theme(meta); return t ? D.comete(t.s) || symbole(t.k, t.s, etape(n)) : D.comete(meta.deco?.c) || FLAME; };
 function dayCard(lu) {
   const done = (meta.days || []).at(-1) === today(), q = !done && meta.dq?.d === today() && meta.dq.qs?.length ? meta.dq : null, n = G.streakNow(meta, today()), ok = meta.dayOk;
   const log = done ? meta.dayLog || Array.from({ length: 5 }, (_, i) => i < ok ? 'ok' : '') : q?.log || [], txt = !lu.length ? 'Termine un livre pour débloquer les questions' : q ? `Question<br>${Math.min(q.i + 1, q.qs.length)} sur ${q.qs.length}` : done ? 'Joué' : 'Cinq questions t\'attendent';
-  return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${D.comete(meta.deco?.c) || FLAME}${pl(n, 'jour')} de suite</span>` : ''}</span>
+  return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${serie(n)}${pl(n, 'jour')} de suite</span>` : ''}</span>
     <span class="dmid${done && ok != null ? ' fin' : ''}">${done && ok != null ? `<span class="dbig">${ok}<small>/ 5</small></span>` : `<strong>${txt}</strong>`}${lu.length ? `<span class="dbar" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${log[i] || ''}"></i>`).join('')}</span>` : ''}</span>
     ${done ? `<span class="dclk"><span>Prochain quiz dans</span><b id="dclk">${left()}</b></span>` : lu.length ? `<span class="dgo">${q ? 'Reprendre' : 'Jouer'}</span>` : ''}</button>`;
 }
@@ -390,10 +393,20 @@ function decRow(k, t, none, base) {
   const l = tri(k), cur = meta.deco?.[k] || '', b = lus()[0];
   return `<h2>${t} <span>${l.filter(x => x[1]).length} / ${l.length}</span></h2><div class="ro k-${k}" id="ro-${k}"><button data-act="deco" data-k="${k}" data-v="" aria-pressed="${!cur}"><span>${base}</span>${none}</button>${l.map(([d, own]) => `<button data-act="${own ? 'deco' : 'verrou'}" data-k="${k}" data-v="${d.id}" aria-pressed="${cur === d.id}"${own ? '' : ' class="no"'}><span>${vue(d, b)}${own ? '' : LOCK}</span>${esc(d.n)}</button>`).join('')}</div>`;
 }
-const settings = () => `<h2>Couleur <span>${tri('t').filter(x => x[1]).length + 5} / ${Object.keys(TINTS).length}</span></h2><div class="cls">${[...Object.entries(TINTS).filter(([k]) => !D.decor(k)).map(([k, [n, c]]) => [k, n, c, true]), ...tri('t').map(([d, own]) => [d.id, d.n, d.g ? '#0000' : d.p, own, d.g])].map(([k, n, c, own, g]) => `<button data-act="${own ? 'tint' : 'verrou'}" data-v="${k}" aria-pressed="${hueOf() === k}"${own ? '' : ' class="no"'}><i style="--v:${c}${g ? `;background:linear-gradient(135deg,var(--band) 50%,#0000 50%),linear-gradient(135deg,${g})` : ''}">${own ? '' : LOCK}</i>${n}</button>`).join('')}</div>
-  <h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}
-  ${decRow('f', 'Cadre des couvertures', 'Aucun', lus()[0] ? cv(lus()[0]) : '<span class="cv" style="--c:#7c55d3"></span>')}${decRow('p', 'Podium', 'Métal', `<svg class="pdm" viewBox="-4 -10 304 130" aria-hidden="true"><path fill="#b9c1d3" d="M0 26h94v92H0z"/><path fill="#edb63e" d="M99 2h100v116H99z"/><path fill="#cf7f4c" d="M203 42h94v76h-94z"/></svg>`)}${decRow('c', 'Comète de série', 'Flamme', FLAME)}
-  <p class="mut">Les décors grisés se gagnent au quiz du jour : dans les coffres, et avec chaque relique de collection.</p><label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}`;
+/** Thèmes : l'espace, puis un par genre littéraire */
+const themeRow = () => { const t = theme(meta); return `<h2>Thème</h2><div class="ro k-g" id="ro-g">${[['', 'Espace', 'Science-fiction', `icons/givre-${hueOf()}.svg`], ...Object.entries(THEMES).map(([k, x]) => [k, x.n, x.d, icone(k, theme({ ...meta, g: k }).c)])].map(([k, n, d, i]) => `<button data-act="genre" data-k="g" data-v="${k}" aria-pressed="${(t?.k || '') === k}"><span><img src="${i}" alt=""></span><b>${n}</b>${d}</button>`).join('')}</div>`; };
+const swatch = (act, k, n, bg, on, own = true) => `<button data-act="${own ? act : 'verrou'}" data-v="${k}" aria-pressed="${on}"${own ? '' : ' class="no"'}><i style="${bg}">${own ? '' : LOCK}</i>${n}</button>`;
+const tints = () => [...Object.entries(TINTS).filter(([k]) => !D.decor(k)).map(([k, [n, c]]) => [k, n, c, true]), ...tri('t').map(([d, own]) => [d.id, d.n, d.p, own, d.g])];
+/** Couleurs d'un thème : ses quatre jeux, puis l'accent, où servent les couleurs gagnées au quiz */
+const genreColors = t => `<h2>Couleurs</h2><div class="cls">${t.pal.map(([k, n, a, p]) => swatch('gcoul', k, n, `background:linear-gradient(135deg,${a} 50%,${p} 50%)`, t.c === k)).join('')}</div>
+  <h2>Accent <span>${tri('t').filter(x => x[1]).length + 5} / ${Object.keys(TINTS).length}</span></h2><div class="cls">${swatch('gacc', '', 'Du thème', `background:${t.p}`, !TINTS[t.t])}${tints().map(([k, n, c, own, g]) => swatch('gacc', k, n, `background:${g ? `linear-gradient(135deg,${g})` : c}`, t.t === k, own)).join('')}</div>`;
+/** Symbole de la série : les trois du thème, avec leur étape du moment, puis les comètes */
+const genreSerie = t => { const l = tri('c'), n = etape(G.streakNow(meta, today())); return `<h2>Symbole de ta série <span>${l.filter(x => x[1]).length + 3} / ${l.length + 3}</span></h2><div class="ro k-c k-s" id="ro-c">${symboles(t.k).map(([k, m]) => `<button data-act="gsym" data-k="c" data-v="${k}" aria-pressed="${t.s === k}"><span>${symbole(t.k, k)}</span>${m}</button>`).join('')}${l.map(([d, own]) => `<button data-act="${own ? 'gsym' : 'verrou'}" data-k="c" data-v="${d.id}" aria-pressed="${t.s === d.id}"${own ? '' : ' class="no"'}><span>${vue(d)}${own ? '' : LOCK}</span>${esc(d.n)}</button>`).join('')}</div>
+  ${D.decor(t.s) ? '' : `<ol class="evo" aria-label="Évolution du symbole">${PALIERS.map((j, i) => `<li${i === n ? ' aria-current="true"' : ''}>${symbole(t.k, t.s, i)}${pl(j, 'jour')}</li>`).join('')}</ol>`}`; };
+const settings = () => { const t = theme(meta); return `${themeRow()}${t ? genreColors(t) : `<h2>Couleur <span>${tri('t').filter(x => x[1]).length + 5} / ${Object.keys(TINTS).length}</span></h2><div class="cls">${[...Object.entries(TINTS).filter(([k]) => !D.decor(k)).map(([k, [n, c]]) => [k, n, c, true]), ...tri('t').map(([d, own]) => [d.id, d.n, d.g ? '#0000' : d.p, own, d.g])].map(([k, n, c, own, g]) => `<button data-act="${own ? 'tint' : 'verrou'}" data-v="${k}" aria-pressed="${hueOf() === k}"${own ? '' : ' class="no"'}><i style="--v:${c}${g ? `;background:linear-gradient(135deg,var(--band) 50%,#0000 50%),linear-gradient(135deg,${g})` : ''}">${own ? '' : LOCK}</i>${n}</button>`).join('')}</div>
+  <h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}`}
+  ${decRow('f', 'Cadre des couvertures', 'Aucun', lus()[0] ? cv(lus()[0]) : '<span class="cv" style="--c:#7c55d3"></span>')}${decRow('p', 'Podium', 'Métal', `<svg class="pdm" viewBox="-4 -10 304 130" aria-hidden="true"><path fill="#b9c1d3" d="M0 26h94v92H0z"/><path fill="#edb63e" d="M99 2h100v116H99z"/><path fill="#cf7f4c" d="M203 42h94v76h-94z"/></svg>`)}${t ? genreSerie(t) : decRow('c', 'Comète de série', 'Flamme', FLAME)}
+  <p class="mut">Les décors grisés se gagnent au quiz du jour : dans les coffres, et avec chaque relique de collection.</p><label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}`; };
 function retroBody() {
   const Y = retroYear(), l = lus().filter(b => b.date?.startsWith(Y)); if (!l.length) return '<p>Termine un livre pour lancer ta rétrospective.</p>';
   return `<div class="rtr"><div><b>${l.length}</b><p>${l.length > 1 ? 'livres terminés' : 'livre terminé'} en ${Y}, ${l.reduce((n, b) => n + (b.p || 0), 0).toLocaleString('fr-FR')} pages</p></div>${peek(l, 5)}</div><button class="btn" data-act="retro">Lancer ma rétrospective</button>`;
@@ -416,14 +429,14 @@ async function publicPage(sl) {
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return h === 'stats' ? 'compte' : Object.hasOwn(V, h) ? h : 'accueil'; };
 const TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'], ...Object.fromEntries(D.DECORS.filter(d => d.k === 't').map(d => [d.id, [d.n, d.p]])) }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
-const logo = () => `icons/givre-${hueOf()}.svg`, NAMES = { biblio: 'Bibliothèque', pal: 'Pile à lire', reliques: 'Reliques', souhaits: 'Envies', compte: 'Mon compte' };
+const logo = () => { const t = theme(meta); return t ? icone(t.k, t.c) : `icons/givre-${hueOf()}.svg`; }, accent = () => { const t = theme(meta); return t ? TINTS[t.t]?.[1] || t.p : TINTS[hueOf()][1]; }, NAMES = { biblio: 'Bibliothèque', pal: 'Pile à lire', reliques: 'Reliques', souhaits: 'Envies', compte: 'Mon compte' };
 /** Le nom de la page prend la place de « Mootybrary » quand le bandeau est replié */
 const brand = t => `<a class="brand" href="#accueil" aria-label="Mootybrary, accueil"><img src="${logo()}" alt=""><span class="nm"><i>Mootybrary</i>${NAMES[t] ? `<i>${NAMES[t]}</i>` : ''}</span></a>`;
-function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); frame(); }
+function look() { const t = theme(meta); root.dataset.theme = !t && meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); window.boot?.theme(t && { g: t.k, c: t.c, p: TINTS[t.t]?.[1] || '' }); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); frame(); }
 /** Les dégradés des décors, une fois dans la page, et le cadre choisi en image de fond de toutes les couvertures */
 function frame() {
   if (!$('#dz')) document.body.insertAdjacentHTML('afterbegin', `<svg id="dz" width="0" height="0" aria-hidden="true"><defs>${D.defs()}</defs></svg><style id="dzf"></style>`);
-  const k = (meta.deco?.f || '') + hueOf(); if (frame.k === k) return; frame.k = k; const u = D.cadreUrl(meta.deco?.f, TINTS[hueOf()][1]); root.toggleAttribute('data-cadre', !!u);
+  const k = (meta.deco?.f || '') + accent(); if (frame.k === k) return; frame.k = k; const u = D.cadreUrl(meta.deco?.f, accent()); root.toggleAttribute('data-cadre', !!u);
   $('#dzf').textContent = u ? `.cv:not(.ro .cv,.cvf .cv,.hit .cv)::after{background:${u} 0 0/100% 100% no-repeat;box-shadow:none}` : '';
 }
 function render(keep) {
@@ -897,8 +910,12 @@ const A = {
   unguest: d => { if (ui.unguest !== d.v) { ui.unguest = d.v; return render(true); } ui.unguest = null; S.guest(d.v, false).then(() => toast('Compte retiré.'), () => toast('Échec. Vérifie ta connexion.')); render(true); },
   aide: async d => { let m; try { m = await import('./aide.js'); } catch { return toast('L\'aide n\'a pas pu s\'ouvrir. Vérifie ta connexion.'); } show(m.page(d.v), 'full aide a-' + (d.v || 'sommaire')); if (d.s) document.getElementById('as-' + d.s)?.scrollIntoView(); }, zoom: (d, el) => el.setAttribute('aria-pressed', el.classList.toggle('big')), visit: d => { sheet.close(); location.hash === '#' + d.v ? scrollTo(0, 0) : location.hash = d.v; },
   volet: d => { const near = ui.volet !== d.v; ui.volet = near ? d.v : null; render(true); const e = $('#vol-' + d.v); e?.focus({ preventScroll: true }); if (near && e && (e.getBoundingClientRect().top < $('#tools').offsetHeight || d.v !== 'reglages')) e.parentElement.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  genre: d => { setMeta({ g: d.v }); garde(d); }, gcoul: d => reglage({ c: d.v }, d), gacc: d => reglage({ t: d.v }, d), gsym: d => reglage({ s: d.v }, d),
   tint: d => { setMeta({ tint: d.v }); render(true); }, theme: d => { setMeta({ theme: d.v }); render(true); }, year: d => { ui.year = d.v; ui.bar = null; render(true); }, bar: d => { ui.bar = ui.bar === d.v ? null : d.v; render(true); }
 };
+/** Redessine sans perdre la place des rangées qui défilent, ni le bouton touché */
+const garde = d => { const sc = new Map([...document.querySelectorAll('.ro')].map(e => [e.id, e.scrollLeft])); render(true); for (const e of document.querySelectorAll('.ro')) e.scrollLeft = sc.get(e.id) || 0; $(`[data-act="${d.act}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); };
+const reglage = (o, d) => { const k = theme(meta).k; setMeta({ gs: { ...meta.gs, [k]: { ...meta.gs?.[k], ...o } } }); garde(d); };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'isbn') A.isbn(); if ($('.story') && /^Arrow(Left|Right)$/.test(e.key)) A.story({ v: e.key === 'ArrowLeft' ? -1 : 1 }); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'wq') { ui.wq = t.value; $('#win').innerHTML = winners(); } if (t.id === 'q') { ui.q = t.value; $('#list').innerHTML = library(); spin(); } if (t.id === 'pq') { ui.pq = t.value; $('#list').innerHTML = heapList(); spin(); } if (t.id === 'aq') import('./aide.js').then(m => { if ($('#ares')) $('#ares').innerHTML = m.found(t.value); }); if (t.id === 'sq') search(t.value); if (t.id === 'max') { ui.max = +t.value; $('#maxv').textContent = t.value; } if (t.id === 'f-pcr') $('#pcv').textContent = t.value; });
