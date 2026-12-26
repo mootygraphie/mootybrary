@@ -2,21 +2,21 @@
 import { COLLECTIONS, PIECES } from './collections.js';
 import { DECORS } from './decors.js';
 import { streakNow } from './game.js';
-export const COFFRES = [3, 7, 14, 30], PLEIN = 7, JOKERS = 3;
-/** fr fragments, got { relique: date }, col collection en cours, jk jokers, xp en plus, dec décors gagnés, box coffres à ouvrir, td décors à choisir (n ou r pour rare), opt les trois proposés, cf coffres déjà donnés dans la série */
+export const COFFRES = [3, 7, 14, 30], PLEIN = 5, JOKERS = 3;
+/** fr couleurs déjà posées sur la relique en cours, got { relique: date }, col collection en cours, jk jokers, xp en plus, dec décors gagnés, box coffres à ouvrir, td décors à choisir (n ou r pour rare), opt les trois proposés, cf coffres déjà donnés dans la série */
 export const rec = m => ({ fr: 0, got: {}, col: 0, jk: 0, xp: 0, dec: [], box: [], td: [], opt: [], cf: null, ...m.rec });
-/** La relique que complètent les fragments : dans la collection choisie, sinon dans la suivante qui n'est pas finie */
+/** La relique que complètent les couleurs : dans la collection choisie, sinon dans la suivante qui n'est pas finie */
 export const cible = r => { const libre = c => COLLECTIONS[c].r.find(x => !r.got[x.id]); for (let i = 0; i < COLLECTIONS.length; i++) { const x = libre((r.col + i) % COLLECTIONS.length); if (x) return x; } return null; };
-/** Ajoute des fragments. Sept font une relique, et chaque relique offre un décor au choix. Collections finies : un décor seul. */
+/** Ajoute des couleurs. Cinq font une relique, le surplus commence la suivante, et chaque relique offre un décor au choix. Collections finies : un décor seul. */
 export function assemble(r, n, day) {
   r = { ...r, got: { ...r.got }, td: [...r.td], fr: r.fr + n }; const won = [];
   while (r.fr >= PLEIN) { r.fr -= PLEIN; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } r.td.push('n'); }
   return [r, won];
 }
-/** Fin du quiz : 3 ou 4 bonnes réponses, un fragment ; sans-faute, une relique entière et un joker. Les fragments déjà gagnés restent. */
+/** Fin du quiz : une couleur par bonne réponse. Un sans-faute finit donc toujours une relique, et donne un joker. */
 export function gagne(r, ok, day) {
-  const plein = ok >= 5, fr = !plein && ok >= 3 ? 1 : 0, jk = plein && r.jk < JOKERS ? 1 : 0, [n, won] = assemble(r, plein ? PLEIN : fr, day);
-  return [{ ...n, jk: n.jk + jk }, { fr, jk, won, dec: n.td.length - r.td.length }];
+  const jk = ok >= 5 && r.jk < JOKERS ? 1 : 0, [n, won] = assemble(r, ok, day);
+  return [{ ...n, jk: n.jk + jk }, { fr: ok, jk, won, dec: n.td.length - r.td.length }];
 }
 const before = (day, n) => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** Range les coffres mérités par la série. Après 30 jours, un nouveau tour commence. Un coffre reçu attend d'être ouvert, même si la série s'arrête. */

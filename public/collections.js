@@ -1,4 +1,5 @@
-// Les reliques du quiz du jour : trois collections à cadre irisé, assemblées fragment par fragment, et les coffres de série.
+// Les reliques du quiz du jour : quatorze collections à cadre irisé, qui se colorent à chaque bonne réponse, et les coffres de série.
+import { SUITE } from './dessins.js';
 const sky = (pts, seg) => ({ pts, seg });
 const FAM = [
   { k: 'legendes', t: 'Objets de légende', d: 'Les trésors des mythes et des vieux contes.', r: [
@@ -11,35 +12,26 @@ const FAM = [
   { k: 'inventions', t: 'Inventions rêvées', d: 'Les machines que la science-fiction attend toujours.', r: [
     ['Portail spatial', '<path class="b" fill-rule="evenodd" d="M32 3a27 27 0 1 1 0 54 27 27 0 0 1 0-54zm0 8a19 19 0 1 0 0 38 19 19 0 0 0 0-38z"/><path class="a" d="M32 14a16 16 0 0 1 15 21q-7-13-15-8t-15-2a16 16 0 0 1 15-11z"/><path class="c" d="M18 37q8-6 15-2t11 6a16 16 0 0 1-26-4zM9 55h46v6H9zM28 1h8l-4 9z"/>'],
     ['Téléporteur', '<path class="c" d="M10 54h44v8H10zM15 2h34v7H15z"/><path class="b" d="M16 11h5v41h-5zM43 11h5v41h-5z"/><circle class="a" cx="32" cy="19" r="5.500"/><path class="a" d="M25 27h14v13h-3.500v5h-7v-5H25zM28.500 47h7v2h-7zM28.500 51h7v2h-7z"/>'],
-    ['Sphère de Dyson', '<circle class="a" cx="32" cy="32" r="11"/><g fill="none" style="stroke-dasharray:7 2.500"><ellipse class="l w" style="stroke-width:4;stroke-linecap:butt" cx="32" cy="32" rx="28" ry="11" transform="rotate(-28 32 32)"/><ellipse class="l w" style="stroke-width:4;stroke-linecap:butt" cx="32" cy="32" rx="28" ry="11" transform="rotate(32 32 32)"/></g><circle class="c" cx="32" cy="32" r="6"/>'],
+    ['Sphère de Dyson', '<circle class="a" cx="32" cy="32" r="11"/><g fill="none" style="stroke-dasharray:7 2.500"><ellipse class="sb" style="stroke-width:4;stroke-linecap:butt" cx="32" cy="32" rx="28" ry="11" transform="rotate(-28 32 32)"/><ellipse class="sb" style="stroke-width:4;stroke-linecap:butt" cx="32" cy="32" rx="28" ry="11" transform="rotate(32 32 32)"/></g><circle class="c" cx="32" cy="32" r="6"/>'],
     ['Ascenseur spatial', '<path class="b" d="M0 63q32-28 64 0z"/><path class="l w" d="M32 49V12"/><path class="a" d="M14 5h36l-7 10H21z"/><path class="c" d="M28 1h8v4h-8z"/><rect class="c" x="24" y="23" width="16" height="19" rx="4"/><circle class="a" cx="32" cy="31" r="4"/><path class="l" d="M10 58q22-11 44 0"/>'],
     ['Traducteur universel', '<path class="b" d="M3 6h37v24H18l-9 9v-9H3z"/><path class="a" d="M24 27h37v24h-6v10L44 51H24z"/><path class="l" d="M10 14h22M10 21h13"/><circle class="c" cx="33" cy="39" r="3.500"/><path class="c" d="M39 42.500l4-7 4 7zM50 35.500h6.500v7H50z"/>'],
     ['Mouvement perpétuel', '<path class="b" fill-rule="evenodd" d="M32 2a28 28 0 1 1 0 56 28 28 0 0 1 0-56zm0 6a22 22 0 1 0 0 44 22 22 0 0 0 0-44z"/><path class="l w" d="M32 30Q40 20 32 9M32 30q13-2 18-12M32 30q12 6 19 1M32 30q3 12 12 18M32 30q-9 8-8 20M32 30q-14 2-19 10M32 30Q20 24 15 17"/><circle class="a" cx="46" cy="20" r="4"/><circle class="a" cx="47" cy="33" r="4"/><circle class="a" cx="40" cy="45" r="4"/><circle class="c" cx="32" cy="30" r="5"/><path class="c" d="M20 58h24v4H20z"/>']] },
-  { k: 'etoiles', t: 'Constellations', d: 'Sept fragments, sept étoiles : chacun en allume une.', r: [
+  { k: 'etoiles', t: 'Constellations', d: 'Sept étoiles par figure, à relier du regard.', r: [
     ['Grande Ourse', sky([[4, 21], [16, 18], [25, 25], [36, 30], [39, 44], [57, 45], [60, 28]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]])],
     ['Petite Ourse', sky([[8, 8], [14, 20], [22, 30], [32, 37], [36, 52], [53, 49], [50, 33]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]])],
     ['Orion', sky([[17, 8], [45, 11], [25, 34], [32, 32], [39, 30], [19, 56], [50, 54]], [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]])],
     ['Couronne boréale', sky([[6, 20], [11, 34], [21, 45], [34, 49], [46, 44], [55, 33], [58, 18]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]])],
     ['Cygne', sky([[10, 14], [25, 26], [12, 47], [43, 18], [57, 10], [40, 40], [56, 57]], [[0, 1], [1, 2], [1, 3], [3, 4], [1, 5], [5, 6]])],
     ['Pléiades', sky([[33, 33], [10, 38], [58, 34], [43, 17], [45, 45], [55, 19], [11, 28]], [[1, 0], [6, 1], [0, 4], [4, 2], [0, 3], [3, 5]])]] }];
-const draw = (r, n = 7, last = -1) => typeof r === 'string' ? r : r.seg.map(([a, b]) => `<path class="l w" style="stroke-width:1.300;opacity:${a < n && b < n ? .8 : 0}" d="M${r.pts[a]}L${r.pts[b]}"/>`).join('') + r.pts.map(([x, y], i) => `<g${i >= last && i < n ? ' class="new"' : ''} style="transform-origin:${x}px ${y}px"><circle class="${i < n ? 'b' : ''}" cx="${x}" cy="${y}" r="6" style="opacity:${i < n ? .35 : .18}" fill="#fff"/><circle class="${i < n ? 'a' : ''}" cx="${x}" cy="${y}" r="${i < n ? 3 : 1.6}" fill="#bfaef0"/></g>`).join('');
+const draw = r => typeof r === 'string' ? r : r.seg.map(([a, b]) => `<path class="l w" style="stroke-width:1.3;opacity:.8" d="M${r.pts[a]}L${r.pts[b]}"/>`).join('') + r.pts.map(([x, y], i) => { const k = 'cba'[i % 3]; return `<circle class="${k}" cx="${x}" cy="${y}" r="6" style="opacity:.35"/><circle class="${k}" cx="${x}" cy="${y}" r="3"/>`; }).join('');
 
-/** Une relique : id, n nom, s dessin, c collection */
-export const COLLECTIONS = FAM.map((f, c) => ({ ...f, r: f.r.map(([n, s], i) => ({ id: `${f.k}-${i}`, n, s, c })) }));
+/** Une relique : id, n nom, o œuvre d'origine, s dessin, c collection */
+export const COLLECTIONS = [...FAM, ...SUITE].map((f, c) => ({ ...f, r: f.r.map((x, i) => ({ id: `${f.k}-${i}`, n: x[0], o: x[2] && x[1], s: x.at(-1), c })) }));
 export const PIECES = COLLECTIONS.flatMap(c => c.r), piece = id => PIECES.find(r => r.id === id);
 /** Relique entière, dans son cadre irisé ; t = 0 : pas encore gagnée */
 export const iris = (r, t = 4, cls = '') => `<span class="rel t${t} ${cls}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${draw(r.s)}</svg>${t ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
-const V = [[50, 0], [93.3, 25], [93.3, 75], [50, 100], [6.7, 75], [6.7, 25]], C = [[46, 25], [71, 36], [65, 63], [54, 77], [28, 65], [33, 36]];
-const P = [C, ...V.map((v, i) => [v, V[(i + 1) % 6], C[(i + 1) % 6], C[i]])], ORD = [1, 4, 0, 6, 3, 2, 5], hex = k => V.map(([x, y]) => `${50 + (x - 50) * k},${50 + (y - 50) * k}`).join(' ');
-export const defs = () => `<linearGradient id="dz-iris" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".2" stop-color="#9fe8ff"/><stop offset=".42" stop-color="#a48bff"/><stop offset=".6" stop-color="#ffb3e2"/><stop offset=".78" stop-color="#fff0b8"/><stop offset="1" stop-color="#8ff0d2"/></linearGradient><radialGradient id="dz-nuitg" cx=".34" cy=".18" r=".9"><stop stop-color="#5f7bff"/><stop offset=".55" stop-color="#4323a8"/><stop offset="1" stop-color="#1f0a5c"/></radialGradient>${P.map((p, i) => `<clipPath id="dz-k${i}"><polygon points="${p.join(' ')}"/></clipPath>`).join('')}`;
-const face = (r, n, last) => `<polygon points="${hex(1)}" fill="url(#dz-iris)"/><polygon points="${hex(.79)}" fill="url(#dz-nuitg)"/><svg x="26" y="26" width="48" height="48" viewBox="0 0 64 64" overflow="visible">${draw(r, n, last)}</svg>`;
-export function shards(r, n, old) {
-  const label = `role="img" aria-label="${n} fragments sur 7"`;
-  if (typeof r !== 'string') return `<svg class="shd" viewBox="0 0 100 100" ${label}>${face(r, n, old)}</svg>`;
-  if (n >= 7) return `<svg class="shd" viewBox="0 0 100 100" ${label}><g class="new">${face(r, 7)}</g></svg>`;
-  return `<svg class="shd" viewBox="-4 -4 108 108" ${label}>${ORD.map((k, i) => { const p = P[k], x = p.reduce((s, a) => s + a[0], 0) / p.length - 50, y = p.reduce((s, a) => s + a[1], 0) / p.length - 50, m = k ? .09 : 0; return `<g transform="translate(${x * m} ${y * m})">${i < n ? `<g${i >= old ? ' class="new"' : ''}><g clip-path="url(#dz-k${k})">${face(r)}</g></g>` : `<polygon class="no" points="${p.join(' ')}"/>`}</g>`; }).join('')}</svg>`;
-}
-
+/** Relique en cours, grise au départ. n couleurs : 1 mauve, 2 bleu, 3 blanc, 4 cadre, 5 fond */
+export const teinte = (r, n, cls = '') => `<span class="rel t4 pz n${Math.min(n, 5)} ${cls}" role="img" aria-label="${Math.min(n, 5)} couleurs sur 5"><i class="cg"></i><i class="in"></i><i class="fg"></i><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${draw(r.s)}</svg></span>`;
 
 /* ---------- Coffres ---------- */
 const TEINTES = { 3: ['#e0a878', '#b06f43', '#7a4526'], 7: ['#d6b4ff', '#9a63e6', '#5e2fb0'], 14: ['#d5f5ff', '#86cdee', '#3f86b8'], 30: ['#fff1b0', '#f0bd45', '#a86f10'] };
