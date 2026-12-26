@@ -73,13 +73,13 @@ const jokers = n => n ? `${pl(n, 'joker')} en poche` : 'Aucun joker';
 /** Les trois collections : celle qu'on affiche est celle que les fragments complètent */
 function collections() {
   const r = W.rec(meta), x = W.cible(r), c = K.COLLECTIONS[r.col], a = attend(r), n = Object.keys(r.got).length, { dans: d } = W.prochain(G.streakNow(meta, today()));
-  return `<section class="pad full" id="cols"><h2>Collections <span>${n} / ${W.total}</span></h2><p class="mut">Le quiz du jour donne des fragments. ${W.PLEIN} fragments assemblent une relique et t'offrent un décor.</p>
+  return `<section class="pad full" id="cols"><h2>Collections <span>${n} / ${W.total}</span></h2><p class="mut">Le quiz du jour donne des fragments. ${W.PLEIN} fragments, ou un sans-faute, donnent une relique et un décor.</p>
   <div class="cof3"><span><b>${r.fr}<small>/${W.PLEIN}</small></b>fragment${r.fr > 1 ? 's' : ''}</span><span><b>${r.jk}<small>/${W.JOKERS}</small></b>joker${r.jk > 1 ? 's' : ''}</span><span><b>${d}</b>jour${d > 1 ? 's' : ''} avant le coffre</span></div>${a ? `<button class="btn" data-act="${a[0]}">${a[1]}</button>` : ''}
   <div class="chips">${K.COLLECTIONS.map((k, i) => `<button class="chip" id="col-${i}" data-act="col" data-v="${i}" aria-pressed="${i === r.col}">${k.t} <small>${k.r.filter(q => r.got[q.id]).length}/${k.r.length}</small></button>`).join('')}</div>
   <div class="album six">${c.r.map(q => `<button data-act="piece" data-v="${q.id}"${r.got[q.id] || q === x ? '' : ' class="off"'}>${q === x ? K.shards(q.s, r.fr) : K.iris(q, r.got[q.id] ? 4 : 0)}<span>${esc(q.n)}</span></button>`).join('')}</div>${x && x.c !== r.col ? `<p class="mut">Cette collection est complète. Tes fragments vont à : ${esc(x.n)}.</p>` : ''}</section>`;
 }
 /** Lignes de gains, dans l'ordre où ils tombent */
-const gains = g => [g.xp && `+ ${g.xp} XP`, g.fr && `+ ${pl(g.fr, 'fragment')}`, g.jk && '+ 1 joker', ...g.won.map(id => `Relique : ${K.piece(id).n}`), (g.dec || 0) + (g.fr ? g.won.length : 0) > 0 && `${pl((g.dec || 0) + (g.fr ? g.won.length : 0), 'décor')} à choisir`].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
+const gains = g => [g.xp && `+ ${g.xp} XP`, g.fr && `+ ${pl(g.fr, 'fragment')}`, g.jk && '+ 1 joker', ...g.won.map(id => `Relique : ${K.piece(id).n}`), g.dec && `${pl(g.dec, 'décor')} à choisir`].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
 const suite = () => { const a = attend(W.rec(meta)); return `${a ? `<button class="btn" data-act="${a[0]}">${a[1]}</button>` : ''}<button class="btn${a ? ' alt' : ''}" data-act="close">${a ? 'Plus tard' : 'Terminer'}</button>`; };
 function coffreSheet(g, n) {
   const r = W.rec(meta); n ??= r.box[0]; if (!n) return;
@@ -615,7 +615,7 @@ function endQuiz() {
   } else {
     const day = today(), next = { ...meta, ...G.played(meta, day, ok) }, [r, g] = W.gagne(W.rec(meta), ok, day), x = g.won.length ? K.piece(g.won[0]) : W.cible(r);
     setMeta({ ...G.played(meta, day, ok), dq: null, dayOk: ok, dayLog: qz.log?.length === qs.length ? qz.log : null, rec: W.coffres({ ...next, rec: r }, day) });
-    h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}. ${W.rec(meta).box.length ? 'Un coffre t\'attend.' : nextBox() + '.'}</p>${x ? `<div class="mrc">${g.won.length ? `<div class="reveal">${K.iris(x, 4, 'xl')}</div>` : K.shards(x.s, r.fr, r.fr - g.fr)}<p><strong>${esc(x.n)}</strong>${g.won.length ? 'Relique assemblée' : `${pl(r.fr, 'fragment')} sur ${W.PLEIN}`}</p></div>` : ''}<ul class="gain">${gains(g) || '<li>Trois bonnes réponses donnent un fragment</li>'}</ul>${suite()}`;
+    h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}. ${W.rec(meta).box.length ? 'Un coffre t\'attend.' : nextBox() + '.'}</p>${x ? `<div class="mrc">${g.won.length ? `<div class="reveal">${K.iris(x, 4, 'xl')}</div>` : K.shards(x.s, r.fr, r.fr - g.fr)}<p><strong>${esc(x.n)}</strong>${g.won.length ? g.fr ? 'Relique assemblée' : 'Relique gagnée' : `${pl(r.fr, 'fragment')} sur ${W.PLEIN}`}</p></div>` : ''}<ul class="gain">${gains(g) || '<li>Trois bonnes réponses donnent un fragment</li>'}</ul>${suite()}`;
   }
   const L = G.level(books, meta); qz = null; render(true);
   show(`<div class="end">${(b ? G.tier(ok) : ok) ? conf() : ''}${h}${L.n > was ? `<p class="up1">Niveau ${L.n} : ${esc(L.name)}</p>` : ''}</div>`, 'full dark');

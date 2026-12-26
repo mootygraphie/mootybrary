@@ -13,10 +13,10 @@ export function assemble(r, n, day) {
   while (r.fr >= PLEIN) { r.fr -= PLEIN; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } r.td.push('n'); }
   return [r, won];
 }
-/** Fin du quiz : 3 ou 4 bonnes réponses, un fragment ; sans-faute, deux fragments et un joker */
+/** Fin du quiz : 3 ou 4 bonnes réponses, un fragment ; sans-faute, une relique entière et un joker. Les fragments déjà gagnés restent. */
 export function gagne(r, ok, day) {
-  const fr = ok >= 5 ? 2 : ok >= 3 ? 1 : 0, jk = ok >= 5 && r.jk < JOKERS ? 1 : 0, [n, won] = assemble(r, fr, day);
-  return [{ ...n, jk: n.jk + jk }, { fr, jk, won }];
+  const plein = ok >= 5, fr = !plein && ok >= 3 ? 1 : 0, jk = plein && r.jk < JOKERS ? 1 : 0, [n, won] = assemble(r, plein ? PLEIN : fr, day);
+  return [{ ...n, jk: n.jk + jk }, { fr, jk, won, dec: n.td.length - r.td.length }];
 }
 const before = (day, n) => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** Range les coffres mérités par la série. Après 30 jours, un nouveau tour commence. Un coffre reçu attend d'être ouvert, même si la série s'arrête. */
@@ -31,7 +31,7 @@ export function ouvre(r, n, day) {
   r = { ...r, got: { ...r.got }, td: [...r.td], box: r.box.filter((x, i) => i !== r.box.indexOf(n)) }; let won = [], fr = 0, jk = 0, xp = 0, dec = 0;
   if (n === 3) { fr = 1; xp = 30; } if (n === 7) fr = 2; if ((n === 7 || n === 14) && r.jk < JOKERS) jk = 1; if (n === 14) dec = 1;
   if (n === 30) { dec = 1; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } else dec = 2; }
-  if (dec) r.td.push(n === 30 ? 'r' : 'n', ...(dec > 1 ? ['n'] : [])); r.jk += jk; r.xp += xp; const [q, w] = assemble(r, fr, day); return [q, { fr, jk, xp, dec, won: [...won, ...w] }];
+  if (dec) r.td.push(n === 30 ? 'r' : 'n', ...(dec > 1 ? ['n'] : [])); r.jk += jk; r.xp += xp; const [q, w] = assemble(r, fr, day); return [q, { fr, jk, xp, dec: dec + q.td.length - r.td.length, won: [...won, ...w] }];
 }
 /** Trois décors au choix, de familles différentes si possible. Les rares viennent d'abord des coffres de 30 jours. Vide : tout est gagné. */
 export function propose(r, rnd = Math.random) {
