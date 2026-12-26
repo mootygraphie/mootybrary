@@ -60,7 +60,7 @@ const S = {
   oracle: ['pal', [act('oracle'), act('draw'), wait(1200)], ['.cards3', '[data-act="mood"]', '#max', '[data-act="start"]'], 780],
   aveugle: ['pal', [act('blind')], ['.pack', '#sheet .btn.alt'], 620],
   pourtoi: ['pal', [act('deck'), wait(300)], ['[data-v="no"]', '[data-act="sw"][data-v="wish"]', '[data-act="sw"][data-v="pal"]'], 780],
-  reliques: ['reliques', [], ['.podium .mt3', '.hunt summary', '.ring'], 960],
+  reliques: ['reliques', [], ['.ring', '.podium .mt3', '.hunt summary'], 860],
   question: ['reliques', [tap('.wins>button:nth-child(2)'), p => p.waitForSelector('.ans'), wait(500)], ['.steps', '.ans'], 700],
   relique: ['reliques', [act('quiz'), p => p.waitForSelector('.ans'), finish, p => p.waitForSelector('.reveal'), wait(2600)], [], 700],
   agagner: ['reliques', [h2('Reliques à gagner', 40)], ['#wq, .wins>button'], 482],

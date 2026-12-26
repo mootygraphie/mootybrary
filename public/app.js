@@ -236,13 +236,12 @@ const V = {
     ${l.length ? `<section class="lib${ui.seek ? ' palq' : ''}">${bar(HEAP, ui.pile, 'pile')}<div class="pq">${I.find}<input id="pq" type="search" placeholder="Chercher dans ma PAL" aria-label="Chercher dans ma PAL, par titre ou auteur" value="${esc(ui.pq || '')}" autocomplete="off" enterkeyhint="search"></div><div id="list">${heapList()}</div></section>` : ''}`;
   },
   reliques() {
-    const L = G.level(books, meta), lu = lus(), n = lu.filter(b => b.medal).length, D = G.defis(books, meta), T = G.trophies(books, meta);
-    return `<header class="ttl"><h1>Reliques</h1><p>${n ? `${pl(n, 'gagnée')} pour ${pl(lu.length, 'livre lu')}` : 'Réussis le quiz d\'un livre lu pour gagner la première'}</p></header>
+    const L = G.level(books, meta), lu = lus(), D = G.defis(books, meta), T = G.trophies(books, meta);
+    return `<header class="ttl"><h1>Reliques</h1><div class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h2>${esc(L.name)}</h2><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></div></header>
     ${podium(lu)}
-    <section class="pad o1"><div class="card lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h2>${esc(L.name)}</h2><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></div></section>
     ${towin(lu)}
     <section class="pad o4"><h2>Défis du mois <span>${D.filter(d => d.ok).length} / ${D.length}</span></h2><ul class="defis">${D.map(d => `<li class="${d.ok ? 'ok' : ''}"><i>★</i><span>${esc(d.n)}</span><b>${d.v}/${d.m}</b></li>`).join('')}</ul></section>
-    <section class="pad stack o1 rt"><button class="act long" data-act="duel" style="${tone(0)}">${M.duel}<strong>Duel de livres</strong><span>Deux entrent, un seul sort. Ton vrai top se dessine.</span></button></section>
+    <section class="pad stack o4 full"><button class="act long" data-act="duel" style="${tone(0)}">${M.duel}<strong>Duel de livres</strong><span>Deux entrent, un seul sort. Ton vrai top se dessine.</span></button></section>
     <section class="pad o4 rt"><h2>Passeport de lecture</h2>${passport()}</section>
     <section class="pad o5 full"><h2>Trophées <span>${T.filter(t => t.ok).length} / ${T.length}</span></h2><div class="trs">${[...T].sort((a, b) => b.ok - a.ok || a.x - b.x || b.v / b.m - a.v / a.m).slice(0, ui.tro ? 99 : wide() ? 12 : 9).map(t => `<button class="${t.ok ? 'ok' : ''}" data-act="tro" data-v="${esc(t.n)}">${medl(t)}<strong>${t.x ? 'Secret' : esc(t.n)}</strong><span>${t.ok ? 'Gagné' : t.x ? '?' : `${t.v.toLocaleString('fr-FR')} / ${t.m.toLocaleString('fr-FR')}`}</span></button>`).join('')}</div>${ui.tro ? '' : `<button class="btn alt" data-act="tros">Voir les ${T.length} trophées</button>`}</section>`;
   },
