@@ -27,6 +27,7 @@ async function seed() {
   for (const [t, w] of [['Le Problème à trois corps', 2], ['Seul sur Mars', 5], ['Neuromancien', 1]]) { get(t).won = day(7 - w); get(t).lock = Date.now() + w * 864e5; }
   delete get('Neuromancien').medal; delete get('Neuromancien').won;
   const days = Array.from({ length: 6 }, (_, i) => day(6 - i)), meta = { slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 6, bestStreak: 6, days };
+  meta.rec = { fr: 4, got: { 'legendes-0': day(9), 'legendes-1': day(3) }, jk: 1, col: 0, xp: 30, dec: ['c-aurore', 'c-givre', 'p-vitrail', 'p-marbre-blanc', 'f-filet-d-or', 'f-art-deco', 't-lavande', 't-aurore', 't-bleu-givre'], box: [], td: [], opt: [], cf: { k: day(6) + '|0', n: [3] } };
   const G = await import('/game.js'); const R = get('Les Robots'); R.qz = { qs: G.bookQuiz(R), i: 4, ok: 4, log: ['ok', 'ok', 'ok', 'ok'], v: 2 }; meta.tro = G.trophies(books, meta).filter(t => t.ok).map(t => t.n);
   localStorage.setItem('mootybrary2', JSON.stringify({ books, meta, res: { 'station-eleven-emily-st-john-mandel': { by: 'Camille' } } })); localStorage.setItem('mootybrary-in', '1');
 }
@@ -37,9 +38,13 @@ const h2 = (t, top) => p => p.evaluate(([t, top]) => { const e = [...document.qu
 const wait = n => p => p.waitForTimeout(n), fill = (s, v) => p => p.fill(s, v);
 /** Finit par une bonne réponse le quiz déjà commencé de la bibliothèque d'exemple */
 const finish = p => p.evaluate(() => { const q = JSON.parse(localStorage.getItem('mootybrary2')).books.find(b => b.qz).qz.qs[4]; [...document.querySelectorAll('.ans button')].find(e => e.dataset.v === q.ok).click(); });
+/** Joue le quiz du jour sans faute */
+const jour = async p => { await p.locator('.dgo').first().click(); for (let i = 0; i < 5; i++) { await p.waitForSelector('.ans button:not(:disabled)'); await p.evaluate(() => { const { dq } = JSON.parse(localStorage.getItem('mootybrary2')).meta, q = dq?.qs?.[dq.i], l = [...document.querySelectorAll('.ans button')]; (l.find(e => e.dataset.v === q?.ok) || l[0]).click(); }); await p.waitForTimeout(1900); } await p.waitForSelector('.gain'); };
+/** Un décor à choisir, toujours les trois mêmes */
+const offre = async p => { await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('mootybrary2')); Object.assign(o.meta.rec, { td: ['n'], opt: ['c-nebuleuse', 'p-bibliotheque', 'f-paon'] }); localStorage.setItem('mootybrary2', JSON.stringify(o)); }); await p.reload(); await p.waitForSelector('.but'); await p.evaluate(() => { document.querySelector('#boot').hidden = true; }); };
 // nom : [page, étapes, repères (sélecteur, ou [sélecteur, x, y] en fraction de l'élément), hauteur]
 const S = {
-  accueil: ['accueil', [], ['.now .ni', '.dgo', '.chf', ['.stl[href="#souhaits"]', .5, 1.2], ['.stl[href="#compte"]', .5, 1.2], '#nav button', '#nav a'], 780],
+  accueil: ['accueil', [], ['.now .ni', '.dgo', '.but', '.chf', ['.stl[href="#souhaits"]', .5, 1.2], ['.stl[href="#compte"]', .5, 1.2], '#nav button', '#nav a'], 780],
   tiroirs: ['accueil', [h2('Mes tiroirs', 40)], ['.tir .loans', '.tir .quotes', '.tir .epubs'], 522],
   chercher: ['accueil', [act('add'), fill('#sq', 'asimov'), wait(700), p => p.evaluate(() => document.activeElement.blur())], ['#sheet .chips', '#sq', '.cv1', '[data-v="scan"]:not(.chip)', '.hit .dup, .hit .row'], 780],
   scan: ['accueil', [act('add'), act('mode', 'scan'), wait(900)], ['.cam', '#sheet .row .btn', '#isbn'], 620],
@@ -63,6 +68,10 @@ const S = {
   reliques: ['reliques', [], ['.ring', '.podium .mt3', '.hunt summary'], 860],
   question: ['reliques', [tap('.wins>button:nth-child(2)'), p => p.waitForSelector('.ans'), wait(500)], ['.steps', '.ans'], 700],
   relique: ['reliques', [act('quiz'), p => p.waitForSelector('.ans'), finish, p => p.waitForSelector('.reveal'), wait(2600)], [], 700],
+  gains: ['accueil', [jour, wait(300)], [], 800],
+  collections: ['reliques', [h2('Collections', 30)], ['.cof3', '#cols .chip', '.album.six button:nth-child(3)'], 780],
+  coffre: ['accueil', [jour, tap('#sheet [data-act="coffre"]'), act('ouvre'), wait(500)], [], 780],
+  decor: ['accueil', [offre, tap('.but'), wait(300)], [], 700],
   agagner: ['reliques', [h2('Reliques à gagner', 40)], ['#wq, .wins>button'], 482],
   retenter: ['reliques', [h2('À retenter', 40)], ['.late b'], 392],
   defis: ['reliques', [h2('Défis', 30)], ['.defis', '[data-act="duel"]'], 622],
@@ -74,7 +83,7 @@ const S = {
   souhait: ['souhaits', [open('L\'Éveil du Léviathan'), to('#sum', 70)], ['#f-prio', '#f-wn', '#f-cultura'], 700],
   proches: ['w-mooty', [wait(400), p => p.evaluate(() => scrollTo(0, 130))], ['.wlb .chip', '[data-act="reserve"]', '.resv'], 880],
   compte: ['compte', [], ['#vol-reglages', '#vol-stats', '#vol-retro', '[data-act="aide"]', '#vol-sortie'], 620],
-  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['.cls', '[data-act="theme"]', '#name'], 582],
+  reglages: ['compte', [act('volet', 'reglages'), to('#vol-reglages', 20)], ['.cls', '[data-act="theme"]', '#ro-f', '#ro-p', '#ro-c', '#name'], 1580],
   nuit: ['accueil', [p => p.evaluate(() => { document.documentElement.dataset.theme = 'nuit'; document.documentElement.dataset.c = 'menthe'; })], [], 780],
   stats: ['compte', [act('volet', 'stats'), wait(500), to('.sts', 70)], ['[data-act="year"]', '.cols'], 682],
   retro: ['compte', [act('volet', 'retro'), act('retro'), tap('.z.r'), tap('.z.r')], [], 780]

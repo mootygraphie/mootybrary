@@ -206,9 +206,9 @@ export const bookQuiz = (b, plots = [], text = []) => {
   const P = fromPlot(b, plots), E = fromText(b, text), talk = P.filter(q => !q.gap), q = [...talk.slice(0, E.length > 4 ? 2 : 5), ...E, ...talk.slice(2), ...P.filter(q => q.gap)].filter((x, i, l) => l.findIndex(y => y.q === x.q && y.ok === x.ok) === i);
   return q.length < 5 ? null : q.slice(0, 5).map(x => ready({ ...x, t: b.t }));
 };
-/** 3 bonnes réponses sur 5 : bronze, 4 : argent, 5 : or. Sauf en or, une semaine d'attente avant de retenter, que la relique soit gagnée ou non. */
+/** Un joker (b.free) efface l'attente. 3 bonnes réponses sur 5 : bronze, 4 : argent, 5 : or. Sauf en or, une semaine d'attente avant de retenter, que la relique soit gagnée ou non. */
 export const tier = ok => Math.max(0, ok - 2);
-export const locked = (b, now = Date.now()) => { const end = b.medal === 3 ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
+export const locked = (b, now = Date.now()) => { const end = b.medal === 3 || b.free ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
 /** Une question par livre, puis on repasse sur les mêmes s'il y en a moins de cinq */
 export function dailyQuiz(read, plots = new Map()) {
   const l = mix(read).map(b => (written(b) ? mix(written(b)) : fromPlot(b, plots.get(b.id) || [])).map(q => ({ ...q, t: b.t }))).filter(q => q.length), out = [];
@@ -226,7 +226,7 @@ export const country = (a, own = {}) => { const S = spellings(a); return S.map(k
 const XP = { read: 100, rel: 60 };
 const RANKS = ['Lecteur de soute', 'Mousse des marges', 'Cartographe de pages', 'Navigateur', 'Chasseur de reliques', 'Archiviste', 'Capitaine de bibliothèque', 'Gardien des récits', 'Légende vivante'];
 export function level(books, meta) {
-  const lu = books.filter(b => b.st === 'lu'), xp = lu.reduce((n, b) => n + XP.read + Math.round((b.p || 0) / 10) + (b.medal || 0) * XP.rel, 0) + (meta.quizOk || 0) * 10;
+  const lu = books.filter(b => b.st === 'lu'), xp = lu.reduce((n, b) => n + XP.read + Math.round((b.p || 0) / 10) + (b.medal || 0) * XP.rel, 0) + (meta.quizOk || 0) * 10 + (meta.rec?.xp || 0);
   let n = 1, need = 250, left = xp; while (left >= need) { left -= need; n++; need = 250 + n * 90; }
   return { xp, n, left, need, name: RANKS[Math.min(RANKS.length - 1, (n - 1) / 1.5 | 0)] };
 }

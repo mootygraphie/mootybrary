@@ -216,3 +216,26 @@ test('envies à l\'affiche : la sélection, sinon le plus haut niveau', () => {
   assert.equal(ids(L), 'ca'); assert.equal(ids(L, ['b', 'a']), 'ba'); assert.equal(ids(L, ['parti']), 'ca'); assert.equal(ids(L, ['parti', 'd']), 'd');
   assert.equal(ids(L, [], 1), 'c'); assert.equal(ids([]), ''); assert.ok(L.includes(affiche(L)[0]));
 });
+
+test('récompenses du quiz du jour : fragments, reliques, coffres et décors', async () => {
+  const W = await import('../public/gains.js'), D = await import('../public/decors.js'), K = await import('../public/collections.js'), G = await import('../public/game.js'), { readFileSync, existsSync } = await import('node:fs');
+  const jour = i => new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString().slice(0, 10); let meta = { days: [] }, opened = {};
+  assert.equal(W.gagne(W.rec({}), 2, jour(0))[1].fr, 0); assert.deepEqual(W.gagne(W.rec({}), 5, jour(0))[1], { fr: 2, jk: 1, won: [] }); assert.equal(W.gagne({ ...W.rec({}), jk: 3 }, 5, jour(0))[0].jk, 3);
+  const finis = i => { const day = jour(i); meta = { ...meta, ...G.played(meta, day, 4) }; let r = W.gagne(W.rec(meta), 4, day)[0]; meta.rec = r; r = W.coffres(meta, day); assert.deepEqual(W.coffres({ ...meta, rec: r }, day), r, 'un coffre ne se donne qu\'une fois');
+    while (r.box.length) { const n = r.box[0]; (opened[n] ||= []).push(i + 1); r = W.ouvre(r, n, day)[0]; } while (r.td.length) { const opt = W.propose(r); if (!opt.length) { r = { ...r, td: [] }; break; } assert.equal(new Set(opt).size, opt.length); assert.ok(opt.every(o => !r.dec.includes(o))); r = W.prend({ ...r, opt }, opt[0]); } meta.rec = r; };
+  for (let i = 0; i < 60; i++) finis(i);
+  assert.deepEqual(opened, { 3: [3, 33], 7: [7, 37], 14: [14, 44], 30: [30, 60] });
+  assert.ok(Object.keys(meta.rec.got).length >= 8 && meta.rec.jk <= 3); assert.ok(!/\[\[/.test(JSON.stringify(meta.rec)), 'Firestore refuse les listes de listes');
+  // Une série déjà en cours reçoit ses coffres une seule fois, une série neuve recommence à zéro
+  const old = { streak: 8, days: Array.from({ length: 8 }, (_, i) => jour(i)) }; assert.deepEqual(W.coffres(old, jour(7)).box, [3, 7]); assert.deepEqual(W.coffres({ streak: 1, days: [jour(0)] }, jour(5)).box, []);
+  for (let i = 100; i < 1500; i++) finis(i); assert.equal(Object.keys(meta.rec.got).length, W.total); assert.equal(meta.rec.dec.length, D.DECORS.length); assert.deepEqual(W.propose(meta.rec), []);
+  assert.equal(W.prochain(0).dans, 3); assert.equal(W.prochain(7).n, 14); assert.equal(W.prochain(30).dans, 3); assert.equal(W.propose({ ...W.rec({}), td: ['r'] }).filter(i => D.decor(i).x).length, 3);
+  // Un joker lève l'attente, jamais l'or
+  const now = Date.now(), b = { t: 'Dune', a: 'Frank Herbert', medal: 1, won: new Date(now).toISOString().slice(0, 10) }; assert.ok(G.locked(b, now) > 0); assert.equal(G.locked({ ...b, free: 1 }, now), 0);
+  // Tout ce qu'un dessin utilise est défini, et chaque couleur a ses icônes et ses styles
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8'), boot = readFileSync(new URL('../public/boot.css', import.meta.url), 'utf8'), defs = D.defs() + K.defs();
+  for (const d of D.DECORS) {
+    const s = d.k === 'c' ? D.comete(d.id) : d.k === 'p' ? D.podium(d.id) : d.k === 'f' ? D.cadre(d.id) : ''; for (const [, u] of s.matchAll(/url\(#([^)]+)\)/g)) assert.ok(defs.includes(`id="${u}"`) || s.includes(`id="${u}"`), `${d.id} ${u}`); assert.ok(!/undefined|NaN/.test(s), d.id);
+    if (d.k === 't') { assert.ok(css.includes(`[data-c=${d.id}]`) && boot.includes(`[data-c=${d.id}]`), d.id); for (const f of ['.svg', '-180.png']) assert.ok(existsSync(new URL(`../public/icons/givre-${d.id}${f}`, import.meta.url)), d.id + f); }
+  }
+});

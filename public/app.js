@@ -3,6 +3,9 @@ import { COVERS } from './covers.js';
 import { affiche, esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, wishes, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
 import * as C from './cover.js';
 import * as G from './game.js';
+import * as W from './gains.js';
+import * as K from './collections.js';
+import * as D from './decors.js';
 import { incipit, excerpt, misnamed } from './plot.js';
 import { demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
 
@@ -51,9 +54,42 @@ const FLAME = '<svg viewBox="0 0 22 26" aria-hidden="true"><path fill="#3a2080" 
 function dayCard(lu) {
   const done = (meta.days || []).at(-1) === today(), q = !done && meta.dq?.d === today() && meta.dq.qs?.length ? meta.dq : null, n = G.streakNow(meta, today()), ok = meta.dayOk;
   const log = done ? meta.dayLog || Array.from({ length: 5 }, (_, i) => i < ok ? 'ok' : '') : q?.log || [], txt = !lu.length ? 'Termine un livre pour débloquer les questions' : q ? `Question<br>${Math.min(q.i + 1, q.qs.length)} sur ${q.qs.length}` : done ? 'Joué' : 'Cinq questions t\'attendent';
-  return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${FLAME}${pl(n, 'jour')} de suite</span>` : ''}</span>
+  return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${D.comete(meta.deco?.c) || FLAME}${pl(n, 'jour')} de suite</span>` : ''}</span>
     <span class="dmid${done && ok != null ? ' fin' : ''}">${done && ok != null ? `<span class="dbig">${ok}<small>/ 5</small></span>` : `<strong>${txt}</strong>`}${lu.length ? `<span class="dbar" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${log[i] || ''}"></i>`).join('')}</span>` : ''}</span>
     ${done ? `<span class="dclk"><span>Prochain quiz dans</span><b id="dclk">${left()}</b></span>` : lu.length ? `<span class="dgo">${q ? 'Reprendre' : 'Jouer'}</span>` : ''}</button>`;
+}
+/* ---------- récompenses du quiz du jour ---------- */
+const nextBox = () => { const { dans } = W.prochain(G.streakNow(meta, today())); return dans > 1 ? `Prochain coffre dans ${dans} jours de quiz` : 'Un coffre au prochain quiz'; };
+/** Ce qui attend un geste : un coffre à ouvrir, sinon un décor à choisir */
+const attend = r => r.box.length ? ['coffre', `Ouvrir ${r.box.length > 1 ? `un des ${r.box.length} coffres` : 'le coffre'}`] : r.td.length ? ['choix', 'Choisir un décor'] : null;
+/** Sous la case du quiz : la relique en cours d'assemblage, ou le coffre qui attend */
+function lootRow() {
+  const r = W.rec(meta), x = W.cible(r), a = attend(r);
+  return `<button class="but" data-act="${a ? a[0] : 'go'}"${a ? '' : ' data-v="reliques"'}>${r.box.length ? K.coffre(r.box[0]) : x ? K.shards(x.s, r.fr) : K.coffre(14)}<span><strong>${a ? a[1] : x ? esc(x.n) : 'Collections complètes'}</strong>${r.box.length ? `Coffre de ${r.box[0]} jours` : r.td.length ? `${pl(r.td.length, 'décor')} à prendre` : `${pl(r.fr, 'fragment')} sur ${W.PLEIN}`}</span>${I.next}</button>`;
+}
+/** Coffres déjà mérités par la série en cours. Un peu après l'ouverture : la version du serveur est alors arrivée, on n'écrase pas celle d'un autre appareil. */
+function rattrape() { const r = W.coffres(meta, today()); if (r.box.length > W.rec(meta).box.length) { setMeta({ rec: r }); if (!sheet.open) render(true); } }
+const jokers = n => n ? `${pl(n, 'joker')} en poche` : 'Aucun joker';
+/** Les trois collections : celle qu'on affiche est celle que les fragments complètent */
+function collections() {
+  const r = W.rec(meta), x = W.cible(r), c = K.COLLECTIONS[r.col], a = attend(r), n = Object.keys(r.got).length, { dans: d } = W.prochain(G.streakNow(meta, today()));
+  return `<section class="pad full" id="cols"><h2>Collections <span>${n} / ${W.total}</span></h2><p class="mut">Le quiz du jour donne des fragments. ${W.PLEIN} fragments assemblent une relique et t'offrent un décor.</p>
+  <div class="cof3"><span><b>${r.fr}<small>/${W.PLEIN}</small></b>fragment${r.fr > 1 ? 's' : ''}</span><span><b>${r.jk}<small>/${W.JOKERS}</small></b>joker${r.jk > 1 ? 's' : ''}</span><span><b>${d}</b>jour${d > 1 ? 's' : ''} avant le coffre</span></div>${a ? `<button class="btn" data-act="${a[0]}">${a[1]}</button>` : ''}
+  <div class="chips">${K.COLLECTIONS.map((k, i) => `<button class="chip" id="col-${i}" data-act="col" data-v="${i}" aria-pressed="${i === r.col}">${k.t} <small>${k.r.filter(q => r.got[q.id]).length}/${k.r.length}</small></button>`).join('')}</div>
+  <div class="album six">${c.r.map(q => `<button data-act="piece" data-v="${q.id}"${r.got[q.id] || q === x ? '' : ' class="off"'}>${q === x ? K.shards(q.s, r.fr) : K.iris(q, r.got[q.id] ? 4 : 0)}<span>${esc(q.n)}</span></button>`).join('')}</div>${x && x.c !== r.col ? `<p class="mut">Cette collection est complète. Tes fragments vont à : ${esc(x.n)}.</p>` : ''}</section>`;
+}
+/** Lignes de gains, dans l'ordre où ils tombent */
+const gains = g => [g.xp && `+ ${g.xp} XP`, g.fr && `+ ${pl(g.fr, 'fragment')}`, g.jk && '+ 1 joker', ...g.won.map(id => `Relique : ${K.piece(id).n}`), (g.dec || 0) + (g.fr ? g.won.length : 0) > 0 && `${pl((g.dec || 0) + (g.fr ? g.won.length : 0), 'décor')} à choisir`].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
+const suite = () => { const a = attend(W.rec(meta)); return `${a ? `<button class="btn" data-act="${a[0]}">${a[1]}</button>` : ''}<button class="btn${a ? ' alt' : ''}" data-act="close">${a ? 'Plus tard' : 'Terminer'}</button>`; };
+function coffreSheet(g, n) {
+  const r = W.rec(meta); n ??= r.box[0]; if (!n) return;
+  show(`<div class="end">${g ? conf() : ''}<div class="bcof">${K.coffre(n, !!g)}</div><h1>Coffre de ${n} jours</h1>${g ? `<ul class="gain">${gains(g)}</ul>${g.won.map(id => `<div class="reveal">${K.iris(K.piece(id), 4, 'xl')}</div>`).join('')}${suite()}` : `<p>Gagné pour ${n} jours de quiz d'affilée.</p><button class="btn" data-act="ouvre">Ouvrir</button>`}</div>`, 'full dark');
+}
+const vue = (d, b = lus()[0]) => d.k === 'c' ? D.comete(d.id) : d.k === 'p' ? D.podium(d.id) : d.k === 't' ? `<i class="rd" style="background:${D.fond(d)}"></i>` : `<span class="cvf">${b ? cv(b) : '<span class="cv" style="--c:#7c55d3"></span>'}${D.cadre(d.id)}</span>`;
+/** Trois décors, un seul à garder. Le tirage est enregistré : le revoir ne le change pas. */
+function choixSheet() {
+  let r = W.rec(meta); if (!r.td.length) return sheet.close(); if (!r.opt.length) { const opt = W.propose(r); r = opt.length ? { ...r, opt } : { ...r, xp: r.xp + 100 * r.td.length, td: [] }; setMeta({ rec: r }); if (!opt.length) { sheet.close(); render(true); return toast('Tu as déjà tous les décors : 100 XP à la place.'); } }
+  show(`<div class="end chx"><h1>Choisis un décor</h1><p>Tu en gardes un. Les autres pourront revenir.</p>${r.opt.map(D.decor).map(d => `<button class="opt k-${d.k}" data-act="prend" data-v="${d.id}"><span>${vue(d)}</span><strong>${esc(d.n)}</strong><small>${D.FAMILLE[d.k]}${d.x ? ' rare' : ''}</small></button>`).join('')}</div>`, 'full dark');
 }
 /** Temps restant jusqu'à minuit, heure du téléphone */
 function left() {
@@ -100,7 +136,7 @@ function drawers() {
 function home() {
   const cur = of('cours').sort((a, b) => (b.date || '').localeCompare(a.date || '')), lu = lus(), r = lu.filter(b => b.r);
   return `<section class="hm">${cur.length ? `<div class="nows${cur.length > 1 ? ' many' : ''}">${cur.map(b => `<button class="now" data-act="open" data-id="${esc(b.id)}" style="${tint(b)}"><strong style="${fit(b.t, 34, 440)}">${esc(b.t)}</strong><span class="nw"><span class="nat">${cv(b)}</span><span class="ni"><span>${esc(b.a)}</span><b>${pct(b)}<small>%</small></b><span class="bar"><i style="width:${pct(b)}%"></i></span><span>${b.p ? `page ${Math.round(b.page ?? pct(b) * b.p / 100)} sur ${b.p}` : 'en cours'}</span></span></span></button>`).join('')}</div>` : '<a class="now idle" href="#pal"><strong>On lit quoi ?</strong><span>Choisis dans ta pile à lire</span></a>'}
-  <div class="pad">${dayCard(lu)}</div>
+  <div class="pad">${dayCard(lu)}${lu.length ? lootRow() : ''}</div>
   ${lu.length ? figures(lu, r) : ''}</section>`;
 }
 const desk = matchMedia('(min-width:760px) and (min-height:500px)'), wide = () => desk.matches ? Math.min(1120, document.documentElement.clientWidth - 80) : Math.min(480, document.documentElement.clientWidth) - 40;
@@ -239,6 +275,7 @@ const V = {
     const L = G.level(books, meta), lu = lus(), D = G.defis(books, meta), T = G.trophies(books, meta);
     return `<header class="ttl"><h1>Reliques</h1><div class="lvl"><div class="ring" style="--lv:${L.left / L.need * 100}%"><b>${L.n}</b></div><div><h2>${esc(L.name)}</h2><p>${L.need - L.left} XP avant le niveau ${L.n + 1}</p></div></div></header>
     ${podium(lu)}
+    ${collections()}
     ${towin(lu)}
     <section class="pad o4"><h2>Défis du mois <span>${D.filter(d => d.ok).length} / ${D.length}</span></h2><ul class="defis">${D.map(d => `<li class="${d.ok ? 'ok' : ''}"><i>★</i><span>${esc(d.n)}</span><b>${d.v}/${d.m}</b></li>`).join('')}</ul></section>
     <section class="pad stack o4 full"><button class="act long" data-act="duel" style="${tone(0)}">${M.duel}<strong>Duel de livres</strong><span>Deux entrent, un seul sort. Ton vrai top se dessine.</span></button></section>
@@ -297,9 +334,9 @@ const fadeTray = a => { a.classList.toggle('tr-haut', a.scrollTop > 4); a.classL
 document.addEventListener('scroll', e => { if (e.target.matches?.('.tray .album')) fadeTray(e.target); }, { capture: true, passive: true }); document.fonts?.ready.then(() => fitTray()); addEventListener('resize', () => fitTray());
 /** Les reliques gagnées, sur trois marches ; toucher une marche montre les siennes */
 function podium(lu) {
-  const by = [0, 1, 2, 3].map(t => lu.filter(b => b.medal === t).sort((a, b) => (b.won || '').localeCompare(a.won || ''))), at = ui.metal || [3, 2, 1].find(t => by[t].length) || 3, read = new Set(lu.map(G.crafted)), left = G.RELICS.filter(r => !read.has(r)), K = { 1: 'Bronze', 2: 'Argent', 3: 'Or' };
+  const by = [0, 1, 2, 3].map(t => lu.filter(b => b.medal === t).sort((a, b) => (b.won || '').localeCompare(a.won || ''))), at = ui.metal || [3, 2, 1].find(t => by[t].length) || 3, read = new Set(lu.map(G.crafted)), left = G.RELICS.filter(r => !read.has(r)), N = { 1: 'Bronze', 2: 'Argent', 3: 'Or' };
   const none = { 3: 'Aucune relique en or pour l\'instant. Il faut cinq bonnes réponses sur cinq.', 2: 'Aucune relique en argent pour l\'instant. Il faut quatre bonnes réponses sur cinq.', 1: 'Aucune relique en bronze pour l\'instant. Il faut trois bonnes réponses sur cinq.' };
-  return `<section class="pad full"><div class="podium"><div class="pod">${[2, 3, 1].map(t => `<button class="mt${t}" data-act="metal" data-v="${t}" aria-pressed="${t === at}">${by[t][0] ? G.medal(G.relic(by[t][0]), t) : ''}<span class="step"><strong>${by[t].length}</strong>${K[t]}</span></button>`).join('')}</div><div class="tray mt${at}">${by[at].length ? `<div class="album">${by[at].map((b, i) => `<button data-act="relic" data-id="${esc(b.id)}" style="--w:${i % 9 * .35}s">${G.medal(G.relic(b), at)}<span>${esc(G.relic(b).n)}</span></button>`).join('')}</div>` : `<p>${none[at]}</p>`}</div></div>${left.length ? `<details class="hunt"${ui.hunt ? ' open' : ''}><summary data-act="hunt">À découvrir <span>${left.length}</span></summary><div class="album">${left.map(r => `<button class="off" data-act="hint" data-v="${esc(r.t)}">${G.medal(r, 0)}<span>?</span></button>`).join('')}</div></details>` : ''}</section>`;
+  return `<section class="pad full"><div class="podium"><div class="pod${meta.deco?.p ? ' dk' : ''}">${[2, 3, 1].map(t => `<button class="mt${t}" data-act="metal" data-v="${t}" aria-label="${N[t]} : ${pl(by[t].length, 'relique')}" aria-pressed="${t === at}">${by[t][0] ? G.medal(G.relic(by[t][0]), t) : ''}${D.step(meta.deco?.p, t, by[t].length) || `<span class="step"><strong>${by[t].length}</strong>${N[t]}</span>`}</button>`).join('')}</div><div class="tray mt${at}">${by[at].length ? `<div class="album">${by[at].map((b, i) => `<button data-act="relic" data-id="${esc(b.id)}" style="--w:${i % 9 * .35}s">${G.medal(G.relic(b), at)}<span>${esc(G.relic(b).n)}</span></button>`).join('')}</div>` : `<p>${none[at]}</p>`}</div></div>${left.length ? `<details class="hunt"${ui.hunt ? ' open' : ''}><summary data-act="hunt">À découvrir <span>${left.length}</span></summary><div class="album">${left.map(r => `<button class="off" data-act="hint" data-v="${esc(r.t)}">${G.medal(r, 0)}<span>?</span></button>`).join('')}</div></details>` : ''}</section>`;
 }
 /** Un quiz existe : écrit, commencé, ou trouvé en ligne ou dans l'EPUB (b.qa : 1 oui, -date non, à revérifier après cette date) */
 const playable = b => !!G.written(b) || b.qa === 1 || !!b.qz, unsure = b => b.st === 'lu' && !G.written(b) && (!b.qa || b.qa < 0 && -b.qa < Date.now());
@@ -339,7 +376,17 @@ function gate(why) {
 const guestsBody = () => `<p>Active l'adresse Google d'une personne : à sa première connexion, elle crée sa propre bibliothèque, vide. Personne ne voit les livres des autres dans l'appli, ni toi les siens.</p><form id="inv" class="stack"><label>Adresse Google<input id="inv-m" type="email" required maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="prenom@gmail.com"></label><button class="btn">Activer ce compte</button></form>${guests.length ? `<ul class="inv">${guests.map(g => `<li><span><b>${esc(g.email)}</b>Activé le ${fr(g.at)}</span><button class="lk" data-act="unguest" data-v="${esc(g.email)}">${ui.unguest === g.email ? 'Confirmer' : 'Retirer'}</button></li>`).join('')}</ul><p class="mut">Retirer un compte bloque son accès sans effacer ses livres : ils reviennent si tu le réactives.</p>` : '<p class="mut">Aucun compte activé pour l\'instant.</p>'}`;
 
 /* ---------- compte ---------- */
-const settings = () => `<h2>Couleur</h2><div class="cls">${Object.entries(TINTS).map(([k, [n, c]]) => `<button data-act="tint" data-v="${k}" aria-pressed="${hueOf() === k}"><i style="--v:${c}"></i>${n}</button>`).join('')}</div><h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}<label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}`;
+const LOCK = ic('M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3');
+/** Décors d'une famille : ceux qu'on a d'abord, puis ceux à gagner, grisés */
+const tri = k => { const r = W.rec(meta), l = D.DECORS.filter(d => d.k === k), own = d => r.dec.includes(d.id); return [...l.filter(own).map(d => [d, true]), ...l.filter(d => !own(d)).map(d => [d, false])]; };
+function decRow(k, t, none, base) {
+  const l = tri(k), cur = meta.deco?.[k] || '', b = lus()[0];
+  return `<h2>${t} <span>${l.filter(x => x[1]).length} / ${l.length}</span></h2><div class="ro k-${k}" id="ro-${k}"><button data-act="deco" data-k="${k}" data-v="" aria-pressed="${!cur}"><span>${base}</span>${none}</button>${l.map(([d, own]) => `<button data-act="${own ? 'deco' : 'verrou'}" data-k="${k}" data-v="${d.id}" aria-pressed="${cur === d.id}"${own ? '' : ' class="no"'}><span>${vue(d, b)}${own ? '' : LOCK}</span>${esc(d.n)}</button>`).join('')}</div>`;
+}
+const settings = () => `<h2>Couleur <span>${tri('t').filter(x => x[1]).length + 5} / ${Object.keys(TINTS).length}</span></h2><div class="cls">${[...Object.entries(TINTS).filter(([k]) => !D.decor(k)).map(([k, [n, c]]) => [k, n, c, true]), ...tri('t').map(([d, own]) => [d.id, d.n, d.g ? '#0000' : d.p, own, d.g])].map(([k, n, c, own, g]) => `<button data-act="${own ? 'tint' : 'verrou'}" data-v="${k}" aria-pressed="${hueOf() === k}"${own ? '' : ' class="no"'}><i style="--v:${c}${g ? `;background:linear-gradient(135deg,var(--band) 50%,#0000 50%),linear-gradient(135deg,${g})` : ''}">${own ? '' : LOCK}</i>${n}</button>`).join('')}</div>
+  <h2>Ambiance</h2>${chips('theme', [['jour', 'Lilas clair'], ['nuit', 'Violet nuit']], root.dataset.theme)}
+  ${decRow('f', 'Cadre des couvertures', 'Aucun', lus()[0] ? cv(lus()[0]) : '<span class="cv" style="--c:#7c55d3"></span>')}${decRow('p', 'Podium', 'Métal', `<svg class="pdm" viewBox="-4 -10 304 130" aria-hidden="true"><path fill="#b9c1d3" d="M0 26h94v92H0z"/><path fill="#edb63e" d="M99 2h100v116H99z"/><path fill="#cf7f4c" d="M203 42h94v76h-94z"/></svg>`)}${decRow('c', 'Comète de série', 'Flamme', FLAME)}
+  <p class="mut">Les décors grisés se gagnent au quiz du jour : dans les coffres, et avec chaque relique de collection.</p><label>Prénom affiché à tes proches<input id="name" value="${esc(meta.name)}" maxlength="40"></label>${S.live ? '' : '<button class="lk" data-act="resetdemo">Remettre la démo à zéro</button>'}`;
 function retroBody() {
   const Y = retroYear(), l = lus().filter(b => b.date?.startsWith(Y)); if (!l.length) return '<p>Termine un livre pour lancer ta rétrospective.</p>';
   return `<div class="rtr"><div><b>${l.length}</b><p>${l.length > 1 ? 'livres terminés' : 'livre terminé'} en ${Y}, ${l.reduce((n, b) => n + (b.p || 0), 0).toLocaleString('fr-FR')} pages</p></div>${peek(l, 5)}</div><button class="btn" data-act="retro">Lancer ma rétrospective</button>`;
@@ -361,11 +408,17 @@ async function publicPage(sl) {
 
 /* ---------- rendu ---------- */
 const tab = () => { const h = location.hash.slice(1); return h === 'stats' ? 'compte' : Object.hasOwn(V, h) ? h : 'accueil'; };
-const TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'] }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
+const TINTS = { rose: ['Rose', '#f58abb'], or: ['Doré', '#f5bd41'], acide: ['Vert acide', '#c6ec3f'], corail: ['Corail', '#ff8a66'], menthe: ['Menthe', '#5fe0c3'], ...Object.fromEntries(D.DECORS.filter(d => d.k === 't').map(d => [d.id, [d.n, d.p]])) }, hueOf = () => TINTS[meta.tint] ? meta.tint : 'rose';
 const logo = () => `icons/givre-${hueOf()}.svg`, NAMES = { biblio: 'Bibliothèque', pal: 'Pile à lire', reliques: 'Reliques', souhaits: 'Envies', compte: 'Mon compte' };
 /** Le nom de la page prend la place de « Mootybrary » quand le bandeau est replié */
 const brand = t => `<a class="brand" href="#accueil" aria-label="Mootybrary, accueil"><img src="${logo()}" alt=""><span class="nm"><i>Mootybrary</i>${NAMES[t] ? `<i>${NAMES[t]}</i>` : ''}</span></a>`;
-function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); }
+function look() { root.dataset.theme = meta.theme === 'nuit' ? 'nuit' : 'jour'; root.dataset.c = hueOf(); $('link[rel=icon]').href = logo(); $('link[rel=apple-touch-icon]').href = logo().replace('.svg', '-180.png'); frame(); }
+/** Les dégradés des décors, une fois dans la page, et le cadre choisi en image de fond de toutes les couvertures */
+function frame() {
+  if (!$('#dz')) document.body.insertAdjacentHTML('afterbegin', `<svg id="dz" width="0" height="0" aria-hidden="true"><defs>${D.defs()}${K.defs()}</defs></svg><style id="dzf"></style>`);
+  const k = (meta.deco?.f || '') + hueOf(); if (frame.k === k) return; frame.k = k; const u = D.cadreUrl(meta.deco?.f, TINTS[hueOf()][1]); root.toggleAttribute('data-cadre', !!u);
+  $('#dzf').textContent = u ? `.cv:not(.ro .cv,.cvf .cv,.hit .cv)::after{background:${u} 0 0/100% 100% no-repeat;box-shadow:none}` : '';
+}
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
   document.body.classList.remove('pub'); if (!ready) return; if (location.hash === '#jouer') history.replaceState(null, '', '#reliques'); if (location.hash === '#stats') { ui.volet = 'stats'; history.replaceState(null, '', '#compte'); } gather(books.map(b => b.a), CATALOG.map(c => c.a), books.filter(b => b.nf));
@@ -553,19 +606,21 @@ function answer(v) {
   document.querySelectorAll('.ans button').forEach(e => { if (e.dataset.v === q.ok) e.classList.add('ok'); else if (e.dataset.v === v) e.classList.add('ko'); e.disabled = true; });
   const me = qz; setTimeout(() => { if (qz !== me || !sheet.open) return; qz.wait = false; qz.i++; quiz(); }, ok ? 750 : 1700);
 }
+const conf = () => `<div class="conf" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${i * 37 % 100}%;--d:${i % 7 * .12}s;--h:${i * 47 % 360}"></i>`).join('')}</div>`;
 function endQuiz() {
   const { b, ok, qs } = qz, was = G.level(books, meta).n; let h;
   if (b) {
-    const r = G.relic(b), t = G.tier(ok), better = t > (b.medal || 0); delete b.qz; if (better) { b.medal = t; b.won = today(); } if (b.medal === 3) delete b.lock; else b.lock = Date.now() + 7 * 864e5; const back = b.lock && new Date(b.lock).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); save(b); setMeta({ quizOk: (meta.quizOk || 0) + ok });
+    const r = G.relic(b), t = G.tier(ok), better = t > (b.medal || 0); delete b.qz; delete b.free; if (better) { b.medal = t; b.won = today(); } if (b.medal === 3) delete b.lock; else b.lock = Date.now() + 7 * 864e5; const back = b.lock && new Date(b.lock).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); save(b); setMeta({ quizOk: (meta.quizOk || 0) + ok });
     h = t ? `<div class="reveal">${G.medal(r, Math.max(t, b.medal || 0), 'xl')}</div><h1>${esc(r.n)}</h1><p>${better ? `Relique en ${G.METAL[t].toLowerCase()}` : `Tu l'as déjà en ${G.METAL[b.medal].toLowerCase()}`} · ${ok} sur ${qs.length}</p><button class="btn" data-act="close">La poser sur l'étagère</button>${b.medal < 3 ? `<p class="mut">Pour viser l'or, reviens ${back}.</p>` : ''}` : `<div class="reveal shut">${M.lock}</div><h1>${ok} sur ${qs.length}</h1><p>Il en fallait trois. Le quiz se ferme une semaine, retour ${back}.</p><button class="btn" data-act="close">D'accord</button>`;
   } else {
-    setMeta({ ...G.played(meta, today(), ok), dq: null, dayOk: ok, dayLog: qz.log?.length === qs.length ? qz.log : null });
-    h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}</p><button class="btn" data-act="close">Terminer</button>`;
+    const day = today(), next = { ...meta, ...G.played(meta, day, ok) }, [r, g] = W.gagne(W.rec(meta), ok, day), x = g.won.length ? K.piece(g.won[0]) : W.cible(r);
+    setMeta({ ...G.played(meta, day, ok), dq: null, dayOk: ok, dayLog: qz.log?.length === qs.length ? qz.log : null, rec: W.coffres({ ...next, rec: r }, day) });
+    h = `<div class="score">${ok}<small>/${qs.length}</small></div><h1>${['Aïe.', 'Il y a eu mieux.', 'Pas mal.', 'Solide.', 'Très fort.', 'Sans faute !'][ok]}</h1><p>Série en cours : ${pl(meta.streak, 'jour')}. ${W.rec(meta).box.length ? 'Un coffre t\'attend.' : nextBox() + '.'}</p>${x ? `<div class="mrc">${g.won.length ? `<div class="reveal">${K.iris(x, 4, 'xl')}</div>` : K.shards(x.s, r.fr, r.fr - g.fr)}<p><strong>${esc(x.n)}</strong>${g.won.length ? 'Relique assemblée' : `${pl(r.fr, 'fragment')} sur ${W.PLEIN}`}</p></div>` : ''}<ul class="gain">${gains(g) || '<li>Trois bonnes réponses donnent un fragment</li>'}</ul>${suite()}`;
   }
   const L = G.level(books, meta); qz = null; render(true);
-  show(`<div class="end">${(b ? G.tier(ok) : ok) ? `<div class="conf" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${i * 37 % 100}%;--d:${i % 7 * .12}s;--h:${i * 47 % 360}"></i>`).join('')}</div>` : ''}${h}${L.n > was ? `<p class="up1">Niveau ${L.n} : ${esc(L.name)}</p>` : ''}</div>`, 'full dark');
+  show(`<div class="end">${(b ? G.tier(ok) : ok) ? conf() : ''}${h}${L.n > was ? `<p class="up1">Niveau ${L.n} : ${esc(L.name)}</p>` : ''}</div>`, 'full dark');
 }
-function relicSheet(b) { const r = G.relic(b); show(`<div class="end"><div class="reveal">${G.medal(r, b.medal, 'xl')}</div><h1>${b.medal ? esc(r.n) : 'Relique scellée'}</h1><p>${b.medal ? `${G.METAL[b.medal]}, gagnée ${b.won ? 'le ' + fr(b.won) : ''}${G.locked(b) ? `. Pour viser l'or, reviens dans ${pl(G.locked(b), 'jour')}` : ''}` : G.locked(b) ? `Quiz fermé, encore ${pl(G.locked(b), 'jour')}` : 'Cinq questions, trois bonnes réponses pour la débloquer'}</p><p>${esc(b.t)}, ${esc(b.a)}</p>${!G.locked(b) && (b.medal < 3 || !b.medal) ? `<button class="btn" data-act="quiz" data-id="${esc(b.id)}">${b.medal ? 'Viser l\'or' : 'Jouer'}</button>` : ''}<button class="btn alt" data-act="open" data-id="${esc(b.id)}">Voir le livre</button></div>`, 'full dark'); }
+function relicSheet(b) { const r = G.relic(b); show(`<div class="end"><div class="reveal">${G.medal(r, b.medal, 'xl')}</div><h1>${b.medal ? esc(r.n) : 'Relique scellée'}</h1><p>${b.medal ? `${G.METAL[b.medal]}, gagnée ${b.won ? 'le ' + fr(b.won) : ''}${G.locked(b) ? `. Pour viser l'or, reviens dans ${pl(G.locked(b), 'jour')}` : ''}` : G.locked(b) ? `Quiz fermé, encore ${pl(G.locked(b), 'jour')}` : 'Cinq questions, trois bonnes réponses pour la débloquer'}</p><p>${esc(b.t)}, ${esc(b.a)}</p>${!G.locked(b) && (b.medal < 3 || !b.medal) ? `<button class="btn" data-act="quiz" data-id="${esc(b.id)}">${b.medal ? 'Viser l\'or' : 'Jouer'}</button>` : ''}${G.locked(b) && W.rec(meta).jk ? `<button class="btn" data-act="joker" data-id="${esc(b.id)}">Utiliser un joker</button><p class="mut">Il efface l'attente. ${jokers(W.rec(meta).jk)}.</p>` : ''}<button class="btn alt" data-act="open" data-id="${esc(b.id)}">Voir le livre</button></div>`, 'full dark'); }
 function duelSheet(win) {
   const lu = of('lu').filter(b => b.r); if (lu.length < 2) return toast('Note au moins deux livres.');
   const a = lu[Math.random() * lu.length | 0], c = lu.filter(b => b !== a).sort((x, y) => Math.abs((x.elo || 1000) - (a.elo || 1000)) - Math.abs((y.elo || 1000) - (a.elo || 1000)) + (Math.random() - .5) * 60)[0]; ui.pair = [a, c];
@@ -810,6 +865,12 @@ const A = {
   bought: d => { const b = get(d.id); b.st = 'pal'; b.added = b.date = today(); save(b); publish(); render(true); toast('Il rejoint ta PAL.'); },
   edit: () => { keepAvis(); ui.edit = false; fiche(cur()); }, swap: () => { const f = $('#e-f'), l = $('#e-l'); [f.value, l.value] = [l.value, f.value]; }, prep: d => { const b = [...results, ...CATALOG].find(x => x.id === d.id); if (b) { stopCam(); ui.via = ''; fiche(b, true); } },
   tros: () => { ui.tro = true; render(true); }, tro: d => { const t = G.trophies(books, meta).find(t => t.n === d.v); show(`<div class="end"><div class="reveal">${medl(t, 'xl')}</div><h1>${t.x ? 'Trophée secret' : esc(t.n)}</h1><p>${t.x ? 'Tu sauras lequel en le gagnant.' : esc(t.d)}</p><p>${t.ok ? 'Gagné' : t.x ? '' : `${t.v.toLocaleString('fr-FR')} sur ${t.m.toLocaleString('fr-FR')}`}</p><button class="btn" data-act="close">Fermer</button></div>`, 'full dark'); },
+  coffre: () => coffreSheet(), ouvre: () => { const r = W.rec(meta), n = r.box[0]; if (!n) return; const was = G.level(books, meta).n, [q, g] = W.ouvre(r, n, today()); setMeta({ rec: q }); navigator.vibrate?.([20, 40, 60]); render(true); coffreSheet(g, n); const L = G.level(books, meta); if (L.n > was) toast(`Niveau ${L.n} : ${L.name}`); },
+  choix: () => choixSheet(), prend: d => { const r = W.rec(meta); if (!r.opt.includes(d.v)) return; setMeta({ rec: W.prend(r, d.v) }); const x = D.decor(d.v); render(true); show(`<div class="end">${conf()}<div class="gdv k-${x.k}">${vue(x)}</div><h1>${esc(x.n)}</h1><p>${D.FAMILLE[x.k]} à toi. Tu peux en changer dans Mon compte, Réglages.</p><button class="btn" data-act="deco" data-k="${x.k}" data-v="${x.id}">Utiliser maintenant</button>${suite().replace('Terminer', 'Garder pour plus tard').replace('class="btn"', 'class="btn alt"')}</div>`, 'full dark'); },
+  deco: d => { const sc = [...document.querySelectorAll('.ro')].map(e => e.scrollLeft); setMeta(d.k === 't' ? { tint: d.v } : { deco: { ...meta.deco, [d.k]: d.v } }); render(true); document.querySelectorAll('.ro').forEach((e, i) => { e.scrollLeft = sc[i] || 0; }); if (sheet.open) { sheet.close(); toast('C\'est en place.'); } else $(`.ro [data-k="${d.k}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); },
+  verrou: d => { const x = D.decor(d.v); glass(`<p id="mots-t"><strong>${esc(x.n)}</strong></p><div class="gdv k-${x.k}">${vue(x)}</div><p>${x.x ? 'Décor rare, surtout dans les coffres de 30 jours.' : 'À gagner dans un coffre, ou en assemblant une relique du quiz du jour.'}</p><button>Fermer</button>`, () => true); },
+  joker: d => { const b = get(d.id), r = W.rec(meta); if (!b || !r.jk || !G.locked(b)) return; b.free = 1; save(b); setMeta({ rec: { ...r, jk: r.jk - 1 } }); render(true); startQuiz(b); },
+  col: d => { setMeta({ rec: { ...W.rec(meta), col: +d.v } }); render(true); }, piece: d => { const r = W.rec(meta), x = K.piece(d.v), g = r.got[x.id], on = W.cible(r) === x; show(`<div class="end"><div class="reveal">${on ? K.shards(x.s, r.fr) : K.iris(x, g ? 4 : 0, 'xl')}</div><h1>${esc(x.n)}</h1><p>${g ? `Assemblée le ${fr(g)}` : on ? `${pl(r.fr, 'fragment')} sur ${W.PLEIN}` : 'Pas encore commencée'}</p><p>${esc(K.COLLECTIONS[x.c].t)}</p><button class="btn" data-act="close">Fermer</button></div>`, 'full dark'); },
   quiz: d => startQuiz(get(d.id)), daily: () => startQuiz(), ans: d => answer(d.v), relic: d => relicSheet(get(d.id)), hint: d => { const c = CATALOG.find(x => x.t === d.v), m = books.find(b => same(b, c)); toast(m ? `Lis « ${c.t} » pour la chercher.` : `Un livre de ${c.a}…`); },
   duel: () => duelSheet(), win: (d, el) => { const [a, b] = ui.pair, w = a.id === d.id ? a : b, l = w === a ? b : a; [w.elo, l.elo] = duel(w, l); save(w); save(l); el.classList.add('won'); setTimeout(() => $('.duel') && duelSheet(), 450); }, retro: () => retro(), story: d => { rs.i = Math.max(0, rs.i + +d.v); rs.i >= rs.s.length ? sheet.close() : story(); },
   loans: () => list('Qui a mon livre ?', books.filter(b => b.loan).map(b => `<div class="hit"><button data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}</button><div><strong>${esc(b.loan.to)}</strong><span class="mut">a ${esc(b.t)} depuis ${pl(days(b.loan.since), 'jour')}</span><button class="chip" data-act="back" data-id="${esc(b.id)}">Rendu</button></div></div>`), 'Tous tes livres sont à la maison. Pour en prêter un, ouvre sa fiche.'),
@@ -860,6 +921,6 @@ let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); cheer(); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); cheer(); if (first) setTimeout(rattrape, 4000); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
     why => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = gate(why); });
 })();
