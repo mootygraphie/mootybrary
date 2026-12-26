@@ -250,9 +250,11 @@ test('thèmes par genre : fichiers, couleurs, titres et symboles', async () => {
   const H = await import('../public/themes.js'), G = await import('../public/game.js'), { readFileSync, existsSync } = await import('node:fs'), at = f => new URL('../public/' + f, import.meta.url);
   assert.equal(H.theme({}), null); assert.equal(H.theme({ g: 'inconnu' }), null); assert.equal(H.theme({ g: 'constructor' }), null);
   assert.deepEqual([0, 1, 2, 3, 6, 7, 14, 29, 30, 200].map(H.etape), [0, 0, 0, 1, 1, 2, 3, 3, 4, 4]);
+  assert.equal(Object.keys(H.THEMES).length, 9);
   for (const [k, T] of Object.entries(H.THEMES)) {
     const css = readFileSync(at(`themes/${k}.css`), 'utf8'), t = H.theme({ g: k, gs: { [k]: { c: 'inconnue' } } }); assert.equal(t.c, T.pal[0][0]); assert.equal(T.pal.length, 4); assert.equal(T.rangs.length, 9); assert.equal(H.symboles(k).length, 3);
     for (const [c, , a, p] of T.pal) { assert.ok(css.includes(`[data-gc=${c}]{--ta:${a};`) && css.includes(`--tp:${p};`), c); for (const f of [`icons/${k}-${c}.svg`, `icons/${k}-${c}-180.png`]) assert.ok(existsSync(at(f)), f); assert.equal(H.icone(k, c), `icons/${k}-${c}.svg`); }
+    for (const v of ['bla', 'bf', 'bl']) assert.ok(css.includes(`--${v}:`), k + v);
     for (const [, f] of css.matchAll(/url\(([\w./-]+)\)/g)) assert.ok(existsSync(at('themes/' + f)), f);
     for (const [id] of H.symboles(k)) { const l = H.PALIERS.map((_, n) => H.symbole(k, id, n)); assert.equal(new Set(l.map(s => s.replace(/sy\d+/g, ''))).size, 5, id); for (const s of l) { assert.ok(!/undefined|NaN/.test(s), id); for (const [, u] of s.matchAll(/url\(#([^)]+)\)/g)) assert.ok(s.includes(`id="${u}"`), id); } }
     assert.equal(G.level([], { g: k }).name, T.rangs[0]);

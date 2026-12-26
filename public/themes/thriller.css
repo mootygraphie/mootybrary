@@ -1,0 +1,16 @@
+/* Thème « Sous tension » (thriller). S'ajoute à base.css. */
+@font-face{font-family:"Tension";src:url(oswald-300.woff2) format("woff2");font-weight:200 500;font-display:swap;size-adjust:97%}
+@font-face{font-family:"Tension texte";src:url(archivo-400.woff2) format("woff2");font-weight:300 700;font-display:swap;size-adjust:96%}
+:root[data-g=thriller][data-gc=alerte]{--ta:#b3202c;--tz:#f7b9a6;--tp:#ffc83d;--sc:url(thriller-alerte.svg);--ico:url(../icons/thriller-alerte.svg)}
+:root[data-g=thriller][data-gc=nuit]{--ta:#1f5a78;--tz:#c9e4ea;--tp:#ffb23e;--sc:url(thriller-nuit.svg);--ico:url(../icons/thriller-nuit.svg)}
+:root[data-g=thriller][data-gc=toxique]{--ta:#3f6a2a;--tz:#e2ecb4;--tp:#d7f04a;--sc:url(thriller-toxique.svg);--ico:url(../icons/thriller-toxique.svg)}
+:root[data-g=thriller][data-gc=ultraviolet]{--ta:#5a2ea6;--tz:#e6c6f5;--tp:#ff9ad0;--sc:url(thriller-ultraviolet.svg);--ico:url(../icons/thriller-ultraviolet.svg)}
+:root:root:root:root[data-g=thriller]{
+--ft:"Tension",sans-serif;--fn:"Tension",sans-serif;--fb:"Tension texte",system-ui,sans-serif;--bla:polygon(31.3% 1.6%,68.8% 1.6%,98.4% 31.3%,98.4% 68.8%,68.8% 98.4%,31.3% 98.4%,1.6% 68.8%,1.6% 31.3%);
+--bf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' width='360' height='30' preserveAspectRatio='none'%3E%3Cpath d='M0 0H360V1L0 29z'/%3E%3C/svg%3E");--bl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' width='360' height='30' preserveAspectRatio='none'%3E%3Cpath d='M0 28.500L360 .8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");--ew:100%;--eh:30px;--o1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Cpath transform='rotate(0 16 16)' d='M1 18V1H18' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");--o2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Cpath transform='rotate(90 16 16)' d='M1 18V1H18' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");--o3:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Cpath transform='rotate(180 16 16)' d='M1 18V1H18' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");--o4:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Cpath transform='rotate(270 16 16)' d='M1 18V1H18' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
+--fx:4;--fy:66;--rd:0px;--rb:0px;--rm:0px;--rz:46%;
+& :is(h1,.brand,.now>strong,.dmid strong,.lvl h2,.act b,.tir button>b,.art b){text-transform:uppercase;letter-spacing:.05em}& .brand{letter-spacing:.13em}& .art b{letter-spacing:.02em}
+& :is(.daily,.act){clip-path:polygon(0 0,100% 0,100% calc(100% - 17px),calc(100% - 17px) 100%,0 100%);--o3:none}& :is(.btn,.dgo){clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}
+&.plie #tools{--eh:12px}& #tools .stl{border-radius:0}& .cv{border-radius:1px}
+& .pla::after,& .floor{height:4px;border-radius:0;background:linear-gradient(90deg,var(--t3),var(--ta))}}
+:root[data-g=thriller] #boot .wm{text-transform:uppercase;letter-spacing:.14em;font-size:36px}

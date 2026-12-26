@@ -1,0 +1,21 @@
+/* Thème « Vlan ! » (bd et comics). S'ajoute à base.css. */
+@font-face{font-family:"Vlan";src:url(londrina-solid-400.woff2) format("woff2");font-weight:200 500;font-display:swap;size-adjust:134%}
+@font-face{font-family:"Vlan texte";src:url(comic-neue-700.woff2) format("woff2");font-weight:300 700;font-display:swap;size-adjust:101%}
+:root[data-g=bd][data-gc=primaire]{--ta:#1768c4;--tz:#ffe14a;--tp:#ff7a80;--sc:url(bd-primaire.svg);--sb:url(bd-primaire-bande.svg);--ico:url(../icons/bd-primaire.svg)}
+:root[data-g=bd][data-gc=minuit]{--ta:#6a35b0;--tz:#c9f060;--tp:#ffa53d;--sc:url(bd-minuit.svg);--sb:url(bd-minuit-bande.svg);--ico:url(../icons/bd-minuit.svg)}
+:root[data-g=bd][data-gc=bonbon]{--ta:#b8327a;--tz:#a8ecf5;--tp:#ffe04a;--sc:url(bd-bonbon.svg);--sb:url(bd-bonbon-bande.svg);--ico:url(../icons/bd-bonbon.svg)}
+:root[data-g=bd][data-gc=tropical]{--ta:#0f7a6c;--tz:#ffd35c;--tp:#ff9466;--sc:url(bd-tropical.svg);--sb:url(bd-tropical-bande.svg);--ico:url(../icons/bd-tropical.svg)}
+:root:root:root:root[data-g=bd]{
+--ft:"Vlan",sans-serif;--fn:"Vlan",sans-serif;--fb:"Vlan texte",system-ui,sans-serif;--bla:polygon(50% 0%,60.1% 12.3%,75% 6.7%,77.6% 22.4%,93.3% 25%,87.7% 39.9%,100% 50%,87.7% 60.1%,93.3% 75%,77.6% 77.6%,75% 93.3%,60.1% 87.7%,50% 100%,39.9% 87.7%,25% 93.3%,22.4% 77.6%,6.7% 75%,12.3% 60.1%,0% 50%,12.3% 39.9%,6.7% 25%,22.4% 22.4%,25% 6.7%,39.9% 12.3%);
+--bf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 19' width='30' height='19' preserveAspectRatio='none'%3E%3Cpath d='M0 1l15 14 15-14V0H0z'/%3E%3C/svg%3E");--bl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 19' width='30' height='19' preserveAspectRatio='none'%3E%3Cpath d='M-1 0l1 1 15 14 15-14 1-1' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E");--ew:30px;--eh:19px;
+--fx:-6;--fy:60;--rd:0px;--rb:0px;--rm:0px;--rz:46%;--el:#14101c;--nk:#14101c;--foin:var(--p);--ef:var(--ta);
+& #phone{background:radial-gradient(color-mix(in srgb,var(--tz) 70%,var(--p)) 1.2px,#0000 1.6px) 0 0/9px 9px,var(--bg)}
+& :is(.card,.but,.vol,.ac,.quad p,.recs button,.cof3 span,.chf :is(.c2,.c3),.pass,.tray,.colls button){background:#fff;box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}& :is(.daily,.act,.au,.tir button,.chf .c1,.duel>button){box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}& .wl article{box-shadow:0 0 0 2px var(--nk),5px 5px 0 var(--nk)}& .chf .c2:is(span,a,button){background:var(--tz)}& .dark :is(.card,.cof3 span){background:var(--t3)}
+& :is(.daily,.act)::after{display:none}& .daily{background:radial-gradient(color-mix(in srgb,var(--t3) 80%,#0000) 2.2px,#0000 2.7px) 0 0/10px 10px,var(--ta)}& .dmid strong{color:var(--tz)}
+& :is(.btn,.dgo,.chip[aria-pressed=true],.seg4 [aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--nk),3px 3px 0 var(--nk)}& .btn:not(.alt){background:var(--ta)}& .dgo,& .dark .btn:not(.alt){background:var(--tz);color:var(--nk)}& .chip:not([aria-pressed=true]),& .seg4,& .part{box-shadow:inset 0 0 0 2px var(--nk)}
+& .bar{height:9px!important;border-radius:0!important;box-shadow:0 0 0 2px var(--nk)}& .bar i{border-radius:0!important}
+& .cv:not(:has(>img))>.art::before{display:none}& .pla::after,& .floor{height:6px;border-radius:0;background:var(--nk);box-shadow:none}& .step{box-shadow:inset 0 0 0 2px var(--nk)}
+& .rel:not(.t0){filter:drop-shadow(1.2px 1.2px 0 var(--nk)) drop-shadow(-1.2px -1.2px 0 var(--nk))}& #tools .stl,&.bouge #tools:not(#gate) .stl:not([aria-current]){background:#fff;color:var(--nk);border:2px solid var(--nk)}& #tools .stl[aria-current]{background:var(--p)}}
+@media(max-width:759px),(max-height:499px){:root:root:root:root[data-g=bd]{
+& #nav a{color:var(--nk)}& #nav{background:#fff;box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}&[data-theme] #nav a[aria-current]{color:var(--nk);background:var(--tz)}& #nav a[aria-current] span{box-shadow:none}& #nav button{filter:drop-shadow(1.4px 1.4px 0 var(--nk)) drop-shadow(-1.4px -1.4px 0 var(--nk))}
+}}
