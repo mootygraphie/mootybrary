@@ -3,14 +3,19 @@ import { COLLECTIONS, PIECES } from './collections.js';
 import { DECORS } from './decors.js';
 import { streakNow } from './game.js';
 export const COFFRES = [3, 7, 14, 30], PLEIN = 5, JOKERS = 3;
-/** fr couleurs déjà posées sur la relique en cours, got { relique: date }, col collection en cours, jk jokers, xp en plus, dec décors gagnés, box coffres à ouvrir, td décors à choisir (n ou r pour rare), opt les trois proposés, cf coffres déjà donnés dans la série */
-export const rec = m => ({ fr: 0, got: {}, col: 0, jk: 0, xp: 0, dec: [], box: [], td: [], opt: [], cf: null, ...m.rec });
-/** La relique que complètent les couleurs : dans la collection choisie, sinon dans la suivante qui n'est pas finie */
-export const cible = r => { const libre = c => COLLECTIONS[c].r.find(x => !r.got[x.id]); for (let i = 0; i < COLLECTIONS.length; i++) { const x = libre((r.col + i) % COLLECTIONS.length); if (x) return x; } return null; };
+/** fr couleurs déjà posées sur la relique en cours, got { relique: date }, v 2 : relique suivante tirée au hasard (avant, col était la collection choisie), jk jokers, xp en plus, dec décors gagnés, box coffres à ouvrir, td décors à choisir (n ou r pour rare), opt les trois proposés, cf coffres déjà donnés dans la série */
+export const rec = m => ({ fr: 0, got: {}, v: m.rec ? 1 : 2, jk: 0, xp: 0, dec: [], box: [], td: [], opt: [], cf: null, ...m.rec });
+/** La relique que complètent les couleurs, tirée au hasard dans toutes les collections. Le tirage dépend de ce qui est déjà gagné : il ne bouge donc pas d'un écran ou d'un appareil à l'autre. */
+export const cible = r => {
+  if (r.v < 2 && r.fr) return ancienne(r); const l = PIECES.filter(p => !r.got[p.id]); let h = 2166136261;
+  for (const c of Object.entries(r.got).sort().join()) h = Math.imul(h ^ c.charCodeAt(), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return l[(h >>> 0) % l.length] || null;
+};
+/** Une relique commencée avant le tirage au hasard garde ses couleurs */
+const ancienne = r => { const libre = c => COLLECTIONS[c].r.find(x => !r.got[x.id]); for (let i = 0; i < COLLECTIONS.length; i++) { const x = libre(((r.col || 0) + i) % COLLECTIONS.length); if (x) return x; } return null; };
 /** Ajoute des couleurs. Cinq font une relique, le surplus commence la suivante, et chaque relique offre un décor au choix. Collections finies : un décor seul. */
 export function assemble(r, n, day) {
-  r = { ...r, got: { ...r.got }, td: [...r.td], fr: r.fr + n }; const won = [];
-  while (r.fr >= PLEIN) { r.fr -= PLEIN; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } r.td.push('n'); }
+  r = { ...r, got: { ...r.got }, td: [...r.td], v: r.fr ? r.v : 2, fr: r.fr + n }; const won = [];
+  while (r.fr >= PLEIN) { r.fr -= PLEIN; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } r.v = 2; r.td.push('n'); }
   return [r, won];
 }
 /** Fin du quiz : une couleur par bonne réponse. Un sans-faute finit donc toujours une relique, et donne un joker. */
@@ -30,7 +35,7 @@ export const prochain = s => { const p = s ? (s - 1) % 30 + 1 : 0, n = COFFRES.f
 export function ouvre(r, n, day) {
   r = { ...r, got: { ...r.got }, td: [...r.td], box: r.box.filter((x, i) => i !== r.box.indexOf(n)) }; let won = [], fr = 0, jk = 0, xp = 0, dec = 0;
   if (n === 3) { fr = 1; xp = 30; } if (n === 7) fr = 2; if ((n === 7 || n === 14) && r.jk < JOKERS) jk = 1; if (n === 14) dec = 1;
-  if (n === 30) { dec = 1; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); } else dec = 2; }
+  if (n === 30) { dec = 1; const x = cible(r); if (x) { r.got[x.id] = day; won.push(x.id); r.v = 2; } else dec = 2; }
   if (dec) r.td.push(n === 30 ? 'r' : 'n', ...(dec > 1 ? ['n'] : [])); r.jk += jk; r.xp += xp; const [q, w] = assemble(r, fr, day); return [q, { fr, jk, xp, dec: dec + q.td.length - r.td.length, won: [...won, ...w] }];
 }
 /** Trois décors au choix, de familles différentes si possible. Les rares viennent d'abord des coffres de 30 jours. Vide : tout est gagné. */

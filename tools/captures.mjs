@@ -27,7 +27,7 @@ async function seed() {
   for (const [t, w] of [['Le Problème à trois corps', 2], ['Seul sur Mars', 5], ['Neuromancien', 1]]) { get(t).won = day(7 - w); get(t).lock = Date.now() + w * 864e5; }
   delete get('Neuromancien').medal; delete get('Neuromancien').won;
   const days = Array.from({ length: 6 }, (_, i) => day(6 - i)), meta = { slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 6, bestStreak: 6, days };
-  meta.rec = { fr: 3, got: { 'legendes-0': day(9), 'legendes-1': day(3) }, jk: 1, col: 0, xp: 30, dec: ['c-aurore', 'c-givre', 'p-vitrail', 'p-marbre-blanc', 'f-filet-d-or', 'f-art-deco', 't-lavande', 't-aurore', 't-bleu-givre'], box: [], td: [], opt: [], cf: { k: day(6) + '|0', n: [3] } };
+  meta.rec = { fr: 3, got: { 'legendes-0': day(9), 'legendes-1': day(3) }, jk: 1, v: 1, col: 0, xp: 30, dec: ['c-aurore', 'c-givre', 'p-vitrail', 'p-marbre-blanc', 'f-filet-d-or', 'f-art-deco', 't-lavande', 't-aurore', 't-bleu-givre'], box: [], td: [], opt: [], cf: { k: day(6) + '|0', n: [3] } };
   const G = await import('/game.js'); const R = get('Les Robots'); R.qz = { qs: G.bookQuiz(R), i: 4, ok: 4, log: ['ok', 'ok', 'ok', 'ok'], v: 2 }; meta.tro = G.trophies(books, meta).filter(t => t.ok).map(t => t.n);
   localStorage.setItem('mootybrary2', JSON.stringify({ books, meta, res: { 'station-eleven-emily-st-john-mandel': { by: 'Camille' } } })); localStorage.setItem('mootybrary-in', '1');
 }
@@ -69,7 +69,7 @@ const S = {
   question: ['reliques', [tap('.wins>button:nth-child(2)'), p => p.waitForSelector('.ans'), wait(500)], ['.steps', '.ans'], 700],
   relique: ['reliques', [act('quiz'), p => p.waitForSelector('.ans'), finish, p => p.waitForSelector('.reveal'), wait(2600)], [], 700],
   gains: ['accueil', [jour, wait(300)], [], 800],
-  collections: ['reliques', [h2('Collections', 30)], ['.cof3', '#col-b', '.album.six button:nth-child(3)'], 780],
+  collections: ['reliques', [h2('Collections', 30)], ['.enc', '.cof3', '.cla .au'], 860],
   coffre: ['accueil', [jour, tap('#sheet [data-act="coffre"]'), act('ouvre'), wait(500)], [], 780],
   decor: ['accueil', [offre, tap('.but'), wait(300)], [], 700],
   agagner: ['reliques', [h2('Reliques à gagner', 40)], ['#wq, .wins>button'], 482],
