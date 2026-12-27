@@ -4,6 +4,7 @@ import { CATALOG } from './data.js';
 import { fromPlot, fromText } from './plot.js';
 import { MOTIFS, SPECS, pick } from './relics.js';
 import { theme } from './themes.js';
+import { MOMENTS } from './moments.js';
 const last = s => norm(s.split(/\s*:\s*/).at(-1)), WHO = new Map(), ALIAS = [['La Couleur venue d\'ailleurs', 'La Couleur tombée du ciel'], ['L\'Ombre immémoriale', 'Dans l\'abîme du temps'], ['Celui qui chuchotait', 'Celui qui chuchotait dans les ténèbres'], ['Le Chuchoteur dans les ténèbres', 'Celui qui chuchotait dans les ténèbres'], ['L\'Abomination de Dunwich', 'L\'Horreur à Dunwich'], ['Le Cauchemar d\'Innsmouth et autres nouvelles', 'Le Cauchemar d\'Innsmouth'], ['Le Tour du monde en 80 jours', 'Le Tour du monde en quatre-vingts jours'], ['20 000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['20000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['L\'Étrange Cas du Dr Jekyll et de Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Docteur Jekyll et Mister Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Dr Jekyll et Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Frankenstein ou le Prométhée moderne', 'Frankenstein'], ['Les aventures d\'Alice au pays des merveilles', 'Alice au pays des merveilles'], ['Player One', 'Ready Player One'], ['Catching Fire', 'Hunger Games : L\'Embrasement'], ['Révélation : Wayward Pines, T1', 'Wayward Pines, T1 : Révélation'], ['Révélation', 'Wayward Pines, T1 : Révélation'], ['Rébellion', 'Rébellion : Wayward Pines, T2'], ['Destruction', 'Destruction : Wayward Pines, T3'], ['The Hunger Games', 'Hunger Games'], ['Fantastic Voyage', 'Le Voyage fantastique'], ['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner'], ['Dix petits nègres', 'Ils étaient dix'], ['Le Seigneur des anneaux : La Fraternité de l\'anneau', 'La Communauté de l\'anneau'], ['La Fraternité de l\'anneau', 'La Communauté de l\'anneau']];
 // titre | nom de la relique | teinte | dessin 64×64 (a clair, b moyen, c sombre, l trait)
 const R = `Dune|Ver des sables|32|<path class="b" d="M4 50q14-10 28-4t28-2v14H4z"/><path class="a" d="M18 48C14 26 26 10 40 12s18 16 10 34l-10 3c6-12 6-22-2-23s-10 10-8 21z"/><path class="c" d="M36 12c10-4 22 4 20 16-6 4-18 0-20-16z"/><path class="l" d="m40 15 4 5 1-6M48 17l1 6 4-4M22 32l9 2M20 40l10 1M44 40l8 2"/>
@@ -183,7 +184,7 @@ Des souris et des hommes@Steinbeck|De quoi rêvent George et Lennie ?>D'une peti
 La Ferme des animaux@Orwell|Qui les animaux chassent-ils au début ?>Le fermier Jones/Les cochons/Les chiens/Le vétérinaire|Quel cochon Napoléon fait-il chasser ?>Boule de Neige/Sage l'Ancien/Brille-Babil/Malabar|Qu'arrive-t-il au cheval Malabar, épuisé ?>On le vend à l'équarrisseur/On l'envoie finir ses jours au pré/Il s'enfuit/Il devient le nouveau chef|Que construisent les animaux à grand-peine ?>Un moulin/Un pont/Une école/Un mur|À quoi ressemblent les cochons à la fin ?>À des hommes/À des loups/À des chevaux/À des rois maudits
 La Planète des singes@Boulle|Que sont les humains sur la planète Soror ?>Des bêtes chassées/Des dieux vivants/Des marchands/Des fantômes|Quelle chimpanzé aide Ulysse Mérou ?>Zira/Nova/Phyllis/Hélène|Comment Ulysse prouve-t-il son intelligence ?>Il parle devant une assemblée de singes/Il construit une petite fusée/Il gagne un duel contre un gorille/Il dessine une carte|Que découvre-t-il en revenant sur Terre ?>Des singes l'y attendent/Elle est entièrement vide/Rien n'a changé/L'eau recouvre tout|Où un couple de voyageurs trouve-t-il ce récit ?>Dans une bouteille dans l'espace/Dans une grotte, sur la planète Soror/Dans une bibliothèque/Au fond de la mer`;
 const QUIZ = new Map();
-for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, [...(QUIZ.get(k) || []), { w: n.split(',').map(norm), e }]); WHO.set(k, n.split(',').map(norm)); } }
+for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); e.mo = MOMENTS.get(h); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, [...(QUIZ.get(k) || []), { w: n.split(',').map(norm), e }]); WHO.set(k, n.split(',').map(norm)); } }
 for (const r of [...RELICS, ...SPECS]) for (const k of new Set([norm(r.t), last(r.t)])) byT.set(k, [...(byT.get(k) || []), { w: r.w ? r.w.split(',').map(norm) : WHO.get(k) || [], e: r }]);
 for (const [x, y] of ALIAS) for (const M of [QUIZ, byT]) if (M.has(norm(y))) M.set(norm(x), [...(M.get(norm(x)) || []), ...M.get(norm(y))]);
 const DULL = /^((tome|livre|volume|vol|t|book) ?(1|i|un|one)|integrale|roman|poche|edition.*|nouvelle.*|texte integral)$/, parts = t => t.split(/\s*[:(),–—]\s*|\s+-\s+/).map(norm).filter(Boolean);
@@ -200,9 +201,13 @@ function find(b, M) {
 }
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ready = q => ({ ...q, a: mix(q.a) });
+/** La question de chronologie : quatre grands moments, lequel vient en premier ou en dernier ? */
+const order = m => { const out = m.length > 4 ? Math.random() * m.length | 0 : -1, l = m.filter((_, i) => i !== out), end = Math.random() < .5; return { q: `Quel moment de l'histoire arrive en ${end ? 'dernier' : 'premier'} ?`, ok: l.at(end ? -1 : 0), a: l }; };
+/** Les questions écrites, une de moins si la chronologie prend sa place : celle dont un moment donnerait la réponse, sinon une au hasard */
+const ask = w => { if (!w.mo) return w; const o = order(w.mo), said = norm(o.a.join(' ')), l = mix(w), k = l.findIndex(q => said.includes(norm(q.ok))); l.splice(Math.max(0, k), 1); return mix([...l, o]); };
 /** Cinq questions sur l'histoire : écrites, sinon tirées du résumé. Rien si on n'a pas de quoi. */
 export const bookQuiz = (b, plots = [], text = []) => {
-  const w = written(b); if (w) return w.map(x => ready({ ...x, t: b.t }));
+  const w = written(b); if (w) return ask(w).map(x => ready({ ...x, t: b.t }));
   // D'abord l'histoire (résumé puis EPUB), les textes à trous seulement s'il manque des questions
   const P = fromPlot(b, plots), E = fromText(b, text), talk = P.filter(q => !q.gap), q = [...talk.slice(0, E.length > 4 ? 2 : 5), ...E, ...talk.slice(2), ...P.filter(q => q.gap)].filter((x, i, l) => l.findIndex(y => y.q === x.q && y.ok === x.ok) === i);
   return q.length < 5 ? null : q.slice(0, 5).map(x => ready({ ...x, t: b.t }));
@@ -212,7 +217,7 @@ export const tier = ok => Math.max(0, ok - 2);
 export const locked = (b, now = Date.now()) => { const end = b.medal === 3 || b.free ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
 /** Une question par livre, puis on repasse sur les mêmes s'il y en a moins de cinq */
 export function dailyQuiz(read, plots = new Map()) {
-  const l = mix(read).map(b => (written(b) ? mix(written(b)) : fromPlot(b, plots.get(b.id) || [])).map(q => ({ ...q, t: b.t }))).filter(q => q.length), out = [];
+  const l = mix(read).map(b => (written(b) ? mix(ask(written(b))) : fromPlot(b, plots.get(b.id) || [])).map(q => ({ ...q, t: b.t }))).filter(q => q.length), out = [];
   for (const gap of [false, true]) for (let k = 0; out.length < 5 && l.some(q => q[k]); k++) for (const q of l) if (q[k] && !q[k].gap === !gap && out.length < 5) out.push(q[k]);
   return out.map(ready);
 }

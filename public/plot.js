@@ -66,7 +66,7 @@ export function fromPlot(b, texts) {
   return [...mix(talk), ...o.map(q => ({ ...q, gap: 1 }))];
 }
 
-/* ---------- à partir de l'EPUB : qui parle, qui côtoie qui, dans quel ordre arrivent les scènes ---------- */
+/* ---------- à partir de l'EPUB : qui parle, qui côtoie qui, où, et quelles scènes en viennent ---------- */
 const SAID = 'dit|dis|redit|répondit|répond|répliqua|réplique|demanda|demande|s\'écria|s’écria|s\'écrie|s’écrie|cria|crie|murmura|murmure|chuchota|chuchote|reprit|reprend|ajouta|ajoute|fit|fait|lança|lance|soupira|soupire|déclara|déclare|expliqua|explique|continua|continue|poursuivit|poursuit|insista|insiste|hurla|hurle|grogna|grogne|souffla|souffle|admit|admet|affirma|affirme|observa|observe|remarqua|remarque|protesta|proteste|conclut|annonça|annonce|avoua|avoue|interrogea|interroge|rétorqua|rétorque|acquiesça|acquiesce|balbutia|gronda|gronde|rit|ricana|ricane';
 const NM = "\\p{Lu}\\p{Ll}+(?:[-'’]\\p{Lu}?\\p{Ll}+)*(?: \\p{Lu}\\p{Ll}+(?:-\\p{Lu}\\p{Ll}+)*)?", TITLE = "(?:(?:le |la |l['’])?(?:M\u2024|Mrs\u2024|Mme|Mlle|Mrs|Mr|monsieur|madame|mademoiselle|docteur|capitaine|professeur|père|mère|oncle|tante|inspecteur|commissaire|colonel|lieutenant|général) )?";
 const EVENT = /(?<!\p{L})(mort|meurt|mourut|tua|tue|tuer|tombe|tomba|arrive|arriva|découvr\p{L}+|trouva|trouve|ouvrit|ouvre|entra|entre|sauta|saute|attaqu\p{L}+|frappa|frappe|explos\p{L}+|feu|incendie|coup|sang|disparu\p{L}*|disparaît|s['’]enfuit|fuit|fuir|embrass\p{L}+|sauv\p{L}+|arrêt\p{L}+|cadavre|corps|porte|navire|bateau|train|voiture|courut|court|saisit|prit|prend|quitta|quitte|rejoignit|rejoint|cria|pleur\p{L}+|révél\p{L}+|avou\p{L}+|partit|part|revint|revient)(?!\p{L})/iu;
@@ -80,24 +80,22 @@ export function fromText(b, chapters) {
   const cast = []; for (const [w] of [...talk].filter(x => x[1] > 1).sort((x, y) => y[1] - x[1])) if (cast.length < 14 && !cast.some(c => kin(c.w, w))) cast.push({ w, n: count(w) }); cast.sort((x, y) => y.n - x.n); if (cast.length < 2) return [];
   const has = (s, w) => new RegExp(`(?<![\\p{L}-])${w}(?![\\p{L}-])`, 'u').test(s), text = norm(all), out = l => mix(l.filter(x => !norm(x).split(' ').some(t => text.includes(' ' + t + ' '))));
   const add = (q, ok, no) => { if (no.length > 2 && new Set([ok, ...no]).size === no.length + 1) o.push({ q, ok, a: [ok, ...no.slice(0, 3)] }); };
-  // Les scènes, avec leur place dans le livre
-  const scenes = []; pos = 0; for (const s0 of lines) { const from = pos; pos += s0.length; if (/^[—–«-]/.test(s0)) continue; for (const s of s0.split(/(?<=[.!?…])\s+(?=\p{Lu})/u)) { if (s.length < 55 || s.length > 165 || !/\.$/.test(s) || /[—«»()\[\]:;*]|\p{Lu}\.$|\.\./u.test(s) || /^(?:Mais|Et|Car|Or|Puis|Ainsi|Il|Elle|Ils|Elles|Ce|Cette|Cela|C'|Donc|Aussi|Alors|On|Tout|Quant|Non|Oui|Certes)(?!\p{L})/u.test(s) || !EVENT.test(s) || !isFr(s) || !cast.slice(0, 8).some(c => has(s, c.w))) continue; scenes.push({ s, at: from / all.length, n: s.match(new RegExp(EVENT.source, 'giu')).length, me: /(?<!\p{L})(je|j|me|m|mon|ma|mes|nous|notre|nos|vous)(?!\p{L})/iu.test(s) }); } }
+  // Les scènes, pour les reconnaître (jamais pour les remettre dans l'ordre : trop difficile)
+  const scenes = []; for (const s0 of lines) { if (/^[—–«-]/.test(s0)) continue; for (const s of s0.split(/(?<=[.!?…])\s+(?=\p{Lu})/u)) { if (s.length < 55 || s.length > 165 || !/\.$/.test(s) || /[—«»()\[\]:;*]|\p{Lu}\.$|\.\./u.test(s) || /^(?:Mais|Et|Car|Or|Puis|Ainsi|Il|Elle|Ils|Elles|Ce|Cette|Cela|C'|Donc|Aussi|Alors|On|Tout|Quant|Non|Oui|Certes)(?!\p{L})/u.test(s) || !EVENT.test(s) || !isFr(s) || !cast.slice(0, 8).some(c => has(s, c.w))) continue; scenes.push({ s, me: /(?<!\p{L})(je|j|me|m|mon|ma|mes|nous|notre|nos|vous)(?!\p{L})/iu.test(s) }); } }
   if (scenes.filter(e => !e.me).length > 40) scenes.splice(0, 1e9, ...scenes.filter(e => !e.me));
-  const pick4 = zones => { const l = zones.map(([x, y]) => mix(scenes.filter(e => e.at >= x && e.at < y && !e.used)).slice(0, 8).sort((p, q) => q.n - p.n)[0]); if (l.some(e => !e)) return null; zones.forEach(([x, y], i) => { if (i) l[i] = mix(scenes.filter(e => e.at >= x && e.at < y && !e.used)).slice(0, 14).sort((p, q) => Math.abs(p.s.length - l[0].s.length) - Math.abs(q.s.length - l[0].s.length))[Math.random() * 2 | 0] || l[i]; }); l.forEach(e => e.used = 1); return l.map(e => e.s); }, dot = s => s.replaceAll('\u2024', '.');
-  const first = pick4([[.01, .15], [.3, .5], [.55, .75], [.8, .98]]); if (first) add('Laquelle de ces scènes arrive en premier ?', first[0], first.slice(1));
+  const dot = s => s.replaceAll('\u2024', '.');
   // Qui parle ?
   const main = cast[0], voices = mix(quotes.filter(q => cast.some(c => c.w === q.w) && q.s.length > 42 && q.s.split(' ').length > 8 && /\p{L}{7}/u.test(q.s) && !/--/.test(q.s) && !has(q.s, q.w) && isFr(q.s))), saidBy = new Set();
   const voice = () => { const q = voices.find(q => !saidBy.has(q.w)); if (!q) return; saidBy.add(q.w); const no = mix(cast.filter(c => !kin(c.w, q.w) && !has(q.s, c.w)).slice(0, 7)).map(c => c.w); add(`Qui dit : « ${q.s}${q.end ? ' ' + q.end : ''} » ?`.replace(' …', '…'), q.w, [...no, ...out(PEOPLE)].slice(0, 3)); };
   voice();
   // Qui côtoie qui ?
   const near = cast.slice(1, 9).map(c => ({ w: c.w, n: lines.filter(s => has(s, main.w) && has(s, c.w)).length })).sort((x, y) => y.n - x.n); if (near.length > 3 && near[0].n > 7 && near[0].n > near[3].n * 2) { const no = near.slice(1).filter(c => c.n * 2 < near[0].n); if (no.length > 2) add(`Qui partage le plus de scènes avec ${main.w} ?`, near[0].w, mix(no).map(c => c.w)); }
-  const last = pick4([[.88, .99], [.02, .2], [.3, .5], [.52, .75]]); if (last) add('Et laquelle arrive en dernier ?', last[0], last.slice(1));
   voice();
-  // Les lieux, puis d'autres voix et d'autres scènes
+  // Les lieux, puis d'autres voix
   const towns = new Map(); for (const m of all.matchAll(new RegExp(`(?<=[\\s'’])(?:à|vers|de|quitter|quitta|quitte|près de|ville de) (${NM})`, 'gu'))) if (/^(?:à|vers|quitt|près|ville)/.test(m[0]) && !bad(m[1])) towns.set(m[1], (towns.get(m[1]) || 0) + 1);
   const town = [...towns].filter(([w, n]) => n > 2 && !/ /.test(w) && !COMMON.has(norm(w)) && !cast.some(c => kin(c.w, w)) && !talk.has(w) && !title.includes(norm(w)) && (all.match(new RegExp(`(?<=\\s)(?:à|vers) ${w}(?!\\p{L})`, 'gu')) || []).length > count(w) * .3).sort((x, y) => y[1] - x[1])[0]; if (town) add('Dans quel lieu cette histoire nous emmène-t-elle ?', town[0], out(PLACES));
   voice();
-  const mid = pick4([[.4, .6], [.62, .75], [.78, .9], [.9, .99]]); if (mid) add('Parmi ces scènes, laquelle vient avant les autres ?', mid[0], mid.slice(1)); voice();
+  voice();
   // Livre court : reconnaître ses scènes parmi d'autres histoires
   let alt = mix(OTHER.filter(x => !norm(b.a).includes(x[1])).map(x => x[0])); for (const q of ['Laquelle de ces scènes vient de ce livre ?', 'Quelle autre scène en fait partie ?', 'Et parmi celles-là ?']) if (o.length < 5) { const e = mix(scenes.filter(e => !e.used))[0]; if (e) { e.used = 1; { const l = alike(e.s, alt); alt = alt.filter(x => !l.includes(x)); add(q, e.s, l); } } }
   return o.map(q => ({ q: dot(q.q), ok: dot(q.ok), a: q.a.map(dot) }));

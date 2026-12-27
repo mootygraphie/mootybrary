@@ -564,7 +564,7 @@ async function sw(v) {
 
 /* ---------- jeux ---------- */
 let qz;
-const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien)|à peu près combien de pages/, told = new Map(), seek = b => { const k = b.t + '|' + b.a + '|' + b.isbn; if (!told.has(k)) { const p = plots(b); told.set(k, p); p.then(l => l.ok || told.delete(k), () => told.delete(k)); if (told.size > 40) told.delete(told.keys().next().value); } return told.get(k); }, plotOf = async b => LIVE ? (await seek(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
+const OLD = /^(En quelle année est paru|Qui a écrit|Et pour comparer|Dans quel rayon|Lequel de ces livres est le plus ancien|Laquelle de ces scènes arrive|Et laquelle arrive en dernier|Parmi ces scènes, laquelle vient)|à peu près combien de pages/, told = new Map(), seek = b => { const k = b.t + '|' + b.a + '|' + b.isbn; if (!told.has(k)) { const p = plots(b); told.set(k, p); p.then(l => l.ok || told.delete(k), () => told.delete(k)); if (told.size > 40) told.delete(told.keys().next().value); } return told.get(k); }, plotOf = async b => LIVE ? (await seek(b)).filter(x => b.isbn && x.isbn === b.isbn || G.sameStory(b, x.t, x.a)).map(x => x.d) : [];
 /** Donne à chaque livre un objet tiré de son histoire. Le résumé se cherche doucement, en arrière-plan. */
 let forging = false;
 async function forge() {

@@ -261,3 +261,13 @@ test('thèmes par genre : fichiers, couleurs, titres et symboles', async () => {
   }
   assert.equal(G.level([], {}).name, 'Lecteur de soute');
 });
+
+test('quiz : la chronologie porte sur de grands moments, jamais sur des phrases du livre', async () => {
+  const G = await import('../public/game.js'), { fromText } = await import('../public/plot.js'), { MOMENTS } = await import('../public/moments.js'), RX = /arrive en (premier|dernier)/;
+  for (const [h, m] of MOMENTS) {
+    const [t, a = ''] = h.split('@'), b = { t, a: a.split(',')[0] }; assert.ok(m.length > 3 && new Set(m).size === m.length, h); assert.ok(m.every(x => x.length > 8 && x.length < 56 && !/[.?!]$/.test(x)), h); if (!a) b.a = CATALOG.find(c => c.t === t)?.a;
+    for (let i = 0; i < 12; i++) { const q = G.bookQuiz(b); assert.equal(q?.length, 5, h); const o = q.filter(x => RX.test(x.q)); assert.equal(o.length, 1, h); const at = o[0].a.map(x => m.indexOf(x)); assert.ok(at.every(n => n >= 0), h); assert.equal(m.indexOf(o[0].ok), Math[/premier/.test(o[0].q) ? 'min' : 'max'](...at), h); }
+  }
+  const who = ['Maëlle', 'Yann', 'Rozenn', 'Corentin', 'Gwenaël'], line = i => `${who[i % 5]} arriva ce matin-là devant la grande porte numéro ${i} et trouva le chemin de la mer désert.\n— Il faut que nous partions avant la nuit parce que la tempête approche de la côte ${i}, dit ${who[(i + 1) % 5]}.\n`;
+  const q = fromText({ t: 'La Lampe', a: 'Zoé Kervadec' }, Array.from({ length: 8 }, (_, k) => Array.from({ length: 40 }, (_, i) => line(k * 40 + i)).join(''))); assert.ok(q.length > 2, 'questions tirées du texte : ' + q.length); assert.ok(!q.some(x => /en premier|en dernier|avant les autres/.test(x.q)));
+});
