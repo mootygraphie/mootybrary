@@ -11,4 +11,3 @@
 --fx:-2;--fy:60;--rd:0px;--rb:0px;--rm:8px;--rz:46%;
 &.plie #tools{--es:.6}
 & .pla::after,& .floor{background:linear-gradient(var(--p) 0 1.5px,#0000 0),linear-gradient(#8a4a2c,#4a2113)}& .cv:not(:has(>img))>.art::before{outline:.5px solid color-mix(in srgb,var(--foil) 55%,#0000);outline-offset:-4px}}
-:root[data-g=classiques] #boot{padding-top:max(22px,3vh)}:root[data-g=classiques] #boot .ico{width:72px;height:72px;border-radius:17px}:root[data-g=classiques] #boot .wm{margin-top:0}
