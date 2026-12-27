@@ -271,3 +271,14 @@ test('quiz : la chronologie porte sur de grands moments, jamais sur des phrases 
   const who = ['Maëlle', 'Yann', 'Rozenn', 'Corentin', 'Gwenaël'], line = i => `${who[i % 5]} arriva ce matin-là devant la grande porte numéro ${i} et trouva le chemin de la mer désert.\n— Il faut que nous partions avant la nuit parce que la tempête approche de la côte ${i}, dit ${who[(i + 1) % 5]}.\n`;
   const q = fromText({ t: 'La Lampe', a: 'Zoé Kervadec' }, Array.from({ length: 8 }, (_, k) => Array.from({ length: 40 }, (_, i) => line(k * 40 + i)).join(''))); assert.ok(q.length > 2, 'questions tirées du texte : ' + q.length); assert.ok(!q.some(x => /en premier|en dernier|avant les autres/.test(x.q)));
 });
+
+test('quiz : jamais deux fois la même réponse, même reformulée par un autre éditeur', async () => {
+  const { fromPlot, twins, doubled } = await import('../public/plot.js'), G = await import('../public/game.js');
+  const x = 'Un vieil ami de sa famille, le Dr Willett, enquête sur cette affaire diabolique où chaque pas en avant dans la découverte de la vérité révèle des horreurs innombrables.', y = 'Un vieil ami de la famille, le docteur Willett, enquête sur cette étrange affaire où chaque pas en avant vers la découverte de la vérité révèle des horreurs innommables…';
+  assert.ok(twins(x, y)); assert.ok(!twins(x, 'Charles Ward est un jeune étudiant passionné d’histoire et de généalogie.')); assert.ok(doubled({ q: 'Lequel de ces passages n\'a rien à voir avec ce livre ?', a: ['Une jeune chapelière.', x, 'Un pompier.', y] }));
+  const rest = ['Charles Ward est un jeune étudiant passionné d’histoire et de généalogie.', 'Dans le grenier de la maison, il retrouve le portrait d’un ancêtre oublié de tous.', 'Des odeurs étranges montent bientôt du laboratoire où il passe toutes ses nuits.', 'Les voisins entendent des cris et des voix sourdes sous le vieux pavillon de pierre.', 'Son père appelle les médecins, qui ne comprennent rien au mal dont souffre le garçon.'], b = { t: 'Le Portrait', a: 'Zoé Kervadec', id: 'x' };
+  let odd = 0; for (let i = 0; i < 300; i++) for (const q of fromPlot(b, [[x, ...rest].join(' '), [y, ...rest.slice().reverse()].join(' ')])) { if (/rien à voir/.test(q.q)) odd++; assert.ok(!doubled(q), q.a.join('\n')); }
+  assert.ok(odd > 0);
+  // Les questions écrites à la main ne répètent rien non plus
+  for (const c of CATALOG) for (const q of G.bookQuiz(c) || []) assert.equal(new Set(q.a.map(a => a.toLowerCase())).size, 4, c.t + ' : ' + q.q);
+});
