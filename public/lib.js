@@ -1,4 +1,5 @@
 // Fonctions pures, testées dans tests/lib.test.mjs
+import { slug } from './data.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/[^a-z0-9]+/g, ' ').trim();
 export const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 13)) >>> 0; };
@@ -59,18 +60,51 @@ export function cultura(b) {
   return 'https://www.cultura.com/search/results?search_query=' + encodeURIComponent(b.isbn || `${b.t} ${b.a}`);
 }
 export function isCultura(u) { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)cultura\.com$/.test(x.hostname); } catch { return false; } }
+const words = a => norm(a).split(' ').filter(w => w.length > 2);
 export function recommend(books, pool, no = []) {
-  const read = books.filter(b => b.st === 'lu' && b.r);
-  return pool.filter(c => !no.includes(c.id) && !books.some(b => owned(b, c))).map(c => {
-    let score = 0, best = null, top = 0;
-    for (const b of read) {
-      const g = b.g || [], common = (c.g || []).filter(x => g.includes(x)).length;
-      const sim = common / Math.max(1, new Set([...g, ...(c.g || [])]).size) + (norm(who(b.a)) === norm(who(c.a)) ? .6 : 0);
+  // Seuls les livres du même auteur (ou d'auteur inconnu) peuvent être le même livre : on ne compare que ceux-là.
+  const by = new Map(), any = [], isbns = new Set(books.map(b => b.isbn).filter(Boolean)), out = new Set(no), tags = new Map();
+  for (const b of books) { const W = words(b.a); if (!W.length || norm(b.a) === 'auteur inconnu') any.push(b); for (const w of W) by.set(w, [...(by.get(w) || []), b]); }
+  const mine = c => { const W = words(c.a); return W.length ? [...new Set([...any, ...W.flatMap(w => by.get(w) || [])])] : books; };
+  // Un livre sans genre connu emprunte ceux de son auteur dans le vivier
+  for (const c of pool) { const k = norm(who(c.a)); if (c.g?.length) tags.set(k, new Set([...(tags.get(k) || []), ...c.g])); }
+  const read = books.filter(b => b.st === 'lu' && b.r).map(b => { const k = norm(who(b.a)); return { b, k, g: b.g?.length ? b.g : [...(tags.get(k) || [])] }; });
+  const l = pool.filter(c => !out.has(c.id) && !isbns.has(c.isbn) && !mine(c).some(b => owned(b, c))).map(c => {
+    let score = 0, best = null, top = 0; const k = norm(who(c.a)), G = c.g || [];
+    for (const { b, k: kb, g } of read) {
+      const common = G.filter(x => g.includes(x)).length, sim = common / Math.max(1, g.length + G.length - common) + (k === kb ? .6 : 0);
       const v = sim * (b.r - 2.5); score += v;
       if (v > top) { top = v; best = b; }
     }
     return { ...c, score: top + score / Math.max(3, Math.sqrt(read.length)), because: best };
   }).filter(c => c.because).sort((x, y) => y.score - x.score);
+  // Pas dix livres du même auteur à la suite : chaque livre suivant d'un auteur descend dans la liste
+  const seen = new Map(); return l.map(c => { const k = norm(who(c.a)), n = seen.get(k) || 0; seen.set(k, n + 1); return [c, c.score * .72 ** n]; }).sort((x, y) => y[1] - x[1]).map(([c]) => c);
+}
+/** Les auteurs les mieux notés (4 et plus), pour chercher leurs autres livres */
+export function loved(books, max = 12) {
+  const m = new Map(); for (const b of books) if (b.st === 'lu' && b.r && words(b.a).length && norm(b.a) !== 'auteur inconnu') { const a = who(b.a), k = norm(a), e = m.get(k) || { a, n: 0, s: 0, g: new Set() }; e.n++; e.s += b.r; (b.g || []).forEach(x => e.g.add(x)); m.set(k, e); }
+  return [...m.values()].filter(e => e.s / e.n >= 4).sort((x, y) => (y.s / y.n + Math.min(4, y.n) * .15) - (x.s / x.n + Math.min(4, x.n) * .15)).slice(0, max).map(e => ({ a: e.a, g: [...e.g] }));
+}
+const NOT = /\b(integrales?|coffrets?|collection|anthologie|oeuvres|trilogie|tetralogie|cycle complet|fiche|analyse|resume|extraits?|etude (de|sur)|commentaire|bilingue|roman graphique|bande dessinee|bd|manga|scenario|carnet|guide de lecture|decryptage|biographie|super pack|(nouvelles|romans|oeuvre) completes?|toutes les|bifrost|manuel|tracts|conferences|discours|lettres a|\d+ (romans|livres|histoires)|tomes \d)\b/;
+/** « Cycle (Tome 1) - Titre (Prix Hugo) » -> « Titre » */
+export function tidy(t, a = '') {
+  t = t.replace(/\u00ad/g, ''); const m = t.match(/^(.*?)[\s,(–—-]*\b(?:tome|t|vol|volume|livre)\.?\s*(?:0?1|I)\b\)?\s*(?:[-:–—.]\s*(.+)?)?$/i); let s = m ? m[2] || m[1] : t;
+  s = s.replace(/\s*[([][^)\]]*[)\]]/g, '').trim(); const p = s.split(/\s+[-–]\s+/); if (p.length > 1 && a && norm(p.at(-1)) === norm(a)) s = p.slice(0, -1).join(' - ');
+  return s.replace(/\s+/g, ' ').replace(/[\s,:–—-]+$/, '').trim();
+}
+/** Livres d'un auteur chez Apple Livres -> suggestions : en français, écrits par lui, un seul volume, ni suite ni livre sur le livre */
+export function fromAuthor(l, a, g, skip = []) {
+  const me = norm(who(a)), out = [];
+  const lus = l.filter(d => d.pop > 0); // les livres sans aucun avis sont souvent des nouvelles isolées ou des recueils mal nommés
+  for (const d of [...(lus.length > 2 ? lus : l)].sort((x, y) => (y.pop || 0) - (x.pop || 0))) {
+    const A = String(d.a).split(/\s*[,&;]\s*/)[0]; if (norm(A) !== norm(a) && norm(who(A)) !== me) continue; // le premier nom : les suivants sont souvent des traducteurs
+    const vol = norm(d.t).match(/\b(?:tome|livre|volume|vol|episode|partie|t) ?(\d+|[ivx]+)\b/)?.[1]; if (vol && !/^0*1$|^i$/.test(vol)) continue;
+    if (NOT.test(norm(d.t)) || !d.d || !isFr(plain(d.d))) continue;
+    const t = tidy(d.t, a), c = { id: slug(t + ' ' + a), t, a, y: null, p: null, g: [...new Set([...g, ...d.g])], isbn: d.isbn, cover: d.cover };
+    if (!t || t.length > 70 || [...skip, ...out].some(o => owned(o, c) || owned(c, o))) continue; out.push(c);
+  }
+  return out;
 }
 export function duel(win, lose) {
   const a = win.elo || 1000, b = lose.elo || 1000, k = 32 * (1 - 1 / (1 + 10 ** ((b - a) / 400)));

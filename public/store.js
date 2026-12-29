@@ -44,7 +44,7 @@ export async function fireStore() {
     // La copie locale de Firestore sert à tous les comptes du navigateur : on la vide en partant, sauf s'il reste des livres à envoyer.
     async logout() {
       const sent = await Promise.race([F.waitForPendingWrites(db).then(() => true, () => false), new Promise(r => setTimeout(r, 4000, false))]);
-      await U.signOut(auth); if (sent) await F.terminate(db).then(() => F.clearIndexedDbPersistence(db)).catch(() => { }); history.replaceState(null, '', location.pathname); location.reload();
+      try { localStorage.removeItem('mooty-vivier'); } catch { } await U.signOut(auth); if (sent) await F.terminate(db).then(() => F.clearIndexedDbPersistence(db)).catch(() => { }); history.replaceState(null, '', location.pathname); location.reload();
     },
     open(cb, out) {
       U.onAuthStateChanged(auth, u => {
@@ -97,6 +97,13 @@ export async function apple(q) {
     const r = await net(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=40&term=${encodeURIComponent(q)}`); if (!r.ok) return [];
     return ((await r.json()).results || []).filter(d => d.artworkUrl100 && d.trackName).map(d => ({ id: 'ap-' + d.trackId, t: d.trackName.replace(/ - (Tome|Prix|Grand Prix|L'intégrale|Edition|Édition).*$/i, ''), a: d.artistName || 'Auteur inconnu', y: +(d.releaseDate || '').slice(0, 4) || null, g: genres(d.genres), cover: d.artworkUrl100.replace(/\/[^/]+$/, '/2000x3200bb.jpg'), isbn: d.artworkUrl100.match(/\/(97[89]\d{10})/)?.[1] || null, pub: 'Apple Livres' }));
   } catch { return []; }
+}
+/** Les livres d'un auteur chez Apple Livres, avec résumé et nombre d'avis. null : pas de réponse. */
+export async function byAuthor(a) {
+  try {
+    const r = await net(`https://itunes.apple.com/search?entity=ebook&country=fr&limit=80&attribute=authorTerm&term=${encodeURIComponent(a)}`); if (!r.ok) return null;
+    return ((await r.json()).results || []).filter(d => d.artworkUrl100 && d.trackName).map(d => ({ t: d.trackName, a: d.artistName || '', d: d.description || '', pop: d.userRatingCount || 0, g: genres(d.genres), cover: d.artworkUrl100.replace(/\/[^/]+$/, '/2000x3200bb.jpg'), isbn: d.artworkUrl100.match(/\/(97[89]\d{10})/)?.[1] || null }));
+  } catch { return null; }
 }
 const births = new Map();
 async function birth(who) {

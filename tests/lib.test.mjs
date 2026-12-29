@@ -282,3 +282,28 @@ test('quiz : jamais deux fois la même réponse, même reformulée par un autre 
   // Les questions écrites à la main ne répètent rien non plus
   for (const c of CATALOG) for (const q of G.bookQuiz(c) || []) assert.equal(new Set(q.a.map(a => a.toLowerCase())).size, 4, c.t + ' : ' + q.q);
 });
+
+test('pour toi : varie les auteurs, emprunte les genres manquants, écarte sans retour', async () => {
+  const pool = [...['A', 'B', 'C', 'D'].map(t => ({ id: t, t: 'Livre ' + t, a: 'Jeanne Tisserand', g: ['sf'] })), { id: 'z', t: 'Ailleurs', a: 'Paul Meunier', g: ['sf'] }];
+  const mine = [{ id: '1', t: 'Premier', a: 'Jeanne Tisserand', st: 'lu', r: 5, g: [] }], r = recommend(mine, pool);
+  assert.equal(r.length, 5); assert.ok(r.findIndex(c => c.id === 'z') < 4, 'un autre auteur avant le dernier du même');
+  assert.ok(!recommend(mine, pool, ['z']).some(c => c.id === 'z')); assert.equal(recommend([{ ...mine[0], r: 2 }], pool).length, 0);
+});
+test('auteurs aimés : 4 et plus en moyenne', async () => {
+  const { loved } = await import('../public/lib.js'), b = (a, r, i) => ({ id: a + i, t: 'T' + i, a, st: 'lu', r, g: ['sf'] });
+  assert.deepEqual(loved([b('Jeanne Tisserand', 5, 1), b('Jeanne Tisserand', 4, 2), b('Paul Meunier', 2, 3), b('Auteur inconnu', 5, 4)]).map(x => x.a), ['Jeanne Tisserand']);
+});
+test('livres d\'un auteur : français, de lui, sans suite ni fiche de lecture', async () => {
+  const { fromAuthor, tidy } = await import('../public/lib.js'), fr = 'Dans une ville où les machines ont pris le pouvoir, une femme cherche son frère et les siens.', en = 'In a city where the machines have taken over, a woman is looking for her brother.';
+  const x = (t, a = 'Ann Leckie', d = fr) => ({ t, a, d, g: ['sf'], cover: 'https://x/2000x3200bb.jpg', isbn: null });
+  const l = [x('Les chroniques du Radch (Tome 1) - La justice de l\'ancillaire'), x('Les chroniques du Radch (Tome 2) - L\'épée de l\'ancillaire'), x('Les chroniques du Radch - L\'Intégrale'), x('Ancillary Justice', 'Ann Leckie', en), x('Provenance'), x('Provenance'), x('La tour du freux', 'Ann Leckie & Un Traducteur'), x('Fiche de lecture : Provenance'), x('Anthologie', 'Autre Nom, Ann Leckie')];
+  assert.deepEqual(fromAuthor(l, 'Ann Leckie', ['space opera']).map(b => b.t), ['La justice de l\'ancillaire', 'Provenance', 'La tour du freux']);
+  assert.deepEqual(fromAuthor(l, 'Ann Leckie', [], [{ t: 'Provenance', a: 'Ann Leckie' }]).map(b => b.t), ['La justice de l\'ancillaire', 'La tour du freux']);
+  assert.equal(tidy('Sorceleur (Witcher), T1 : Le Dernier Voeu'), 'Le Dernier Voeu'); assert.equal(tidy('La reine Margot - Tome I'), 'La reine Margot'); assert.equal(tidy('Le Comte de Monte-Cristo - Alexandre Dumas', 'Alexandre Dumas'), 'Le Comte de Monte-Cristo'); assert.equal(tidy('Mort sur le Nil (Nouvelle traduction révisée)'), 'Mort sur le Nil');
+});
+test('vivier : complet, sans doublon avec le catalogue', async () => {
+  const { POOL } = await import('../public/pool.js'), { owned } = await import('../public/lib.js'), all = [...CATALOG, ...POOL];
+  assert.ok(POOL.length > 290); assert.equal(new Set(all.map(b => b.id)).size, all.length);
+  const known = new Set(CATALOG.flatMap(b => b.g)); for (const b of POOL) { assert.ok(b.t && b.a && b.y > 1700 && b.y <= 2026 && b.g.every(g => known.has(g)), b.t); assert.ok(!b.isbn || isbn13(b.isbn), b.t); assert.ok(!b.cover || /^https:\/\/(covers\.openlibrary\.org|is1-ssl\.mzstatic\.com)\/\S+\.jpg$/.test(b.cover), b.t); assert.ok(!all.some(o => o !== b && owned(o, b)), b.t); }
+  assert.ok(recommend(demo().map(b => ({ ...b, st: 'lu', r: 4 })).concat(CATALOG.map(b => ({ ...b, st: 'pal' }))), all).length > 100, 'il en reste quand tout le catalogue est déjà là');
+});
