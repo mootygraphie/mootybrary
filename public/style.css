@@ -461,3 +461,6 @@ summary{min-height:58px;display:flex;align-items:center;gap:10px;cursor:pointer;
 .dds h2{margin:0}@media(max-width:380px){.ddb{gap:6px;padding-inline:7px;font-size:14px}.ddb>i{width:24px;height:24px}.ddb>.ic{width:14px;height:14px}.ddl button{gap:7px;padding-inline:4px;font-size:14px}.ddl button>.ic{left:20px}.ddl .no>.ic{left:calc(50% + 6.5px)}}
 /* Suppression à confirmer : le bouton se remplit de rouge, quel que soit le thème */
 :root:root:root .fin .btn.oui{background:#cf1f3a;border-color:#cf1f3a;color:#fff;font-weight:600;box-shadow:0 0 0 4px #cf1f3a40;animation:oui .35s cubic-bezier(.2,.8,.2,1)}@keyframes oui{40%{scale:1.06}}
+/* Grand écran : la case du quiz et celle de la relique côte à côte, sur les colonnes des chiffres du dessous */
+@media(min-width:760px) and (min-height:500px){.pad:has(>.daily+.but){display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}.daily:has(+.but){grid-column:span 2;display:flex;flex-direction:column;align-items:stretch}.daily:has(+.but) .dmid{margin-block:auto;padding-block:20px}.daily:has(+.but) .dgo{align-self:flex-start}
+.daily+.but{position:relative;margin:0;padding:22px 16px;border-radius:30px;grid-template-columns:1fr;align-content:center;justify-items:center;gap:16px;text-align:center}.daily+.but>:is(.rel,.cof){width:104px}.daily+.but>.ic{position:absolute;right:18px;top:20px}}
