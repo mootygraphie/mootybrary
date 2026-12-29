@@ -1,5 +1,6 @@
 // Les reliques du quiz du jour : quatorze collections à cadre irisé, qui se colorent à chaque bonne réponse, et les coffres de série.
 import { SUITE } from './dessins.js';
+import { RENFORT } from './renfort.js';
 const sky = (pts, seg) => ({ pts, seg });
 const FAM = [
   { k: 'legendes', t: 'Objets de légende', d: 'Les trésors des mythes et des vieux contes.', r: [
@@ -26,8 +27,10 @@ const FAM = [
 const draw = r => typeof r === 'string' ? r : r.seg.map(([a, b]) => `<path class="l w" style="stroke-width:1.3;opacity:.8" d="M${r.pts[a]}L${r.pts[b]}"/>`).join('') + r.pts.map(([x, y], i) => { const k = 'cba'[i % 3]; return `<circle class="${k}" cx="${x}" cy="${y}" r="6" style="opacity:.35"/><circle class="${k}" cx="${x}" cy="${y}" r="3"/>`; }).join('');
 
 /** Une relique : id, n nom, o œuvre d'origine, s dessin, c collection */
-export const COLLECTIONS = [...FAM, ...SUITE].map((f, c) => ({ ...f, r: f.r.map((x, i) => ({ id: `${f.k}-${i}`, n: x[0], o: x[2] && x[1], s: x.at(-1), c })) }));
+export const COLLECTIONS = [...FAM, ...SUITE].map((f, c) => ({ ...f, r: [...f.r, ...RENFORT[f.k]].map((x, i) => ({ id: `${f.k}-${i}`, n: x[0], o: x[2] && x[1], s: x.at(-1), c })) }));
 export const PIECES = COLLECTIONS.flatMap(c => c.r), piece = id => PIECES.find(r => r.id === id);
+/** Les six premières de chaque collection, seules à exister avant le 29 décembre 2026 */
+export const PREMIERES = COLLECTIONS.flatMap(c => c.r.slice(0, 6));
 /** Relique entière, dans son cadre irisé ; t = 0 : pas encore gagnée */
 export const iris = (r, t = 4, cls = '') => `<span class="rel t${t} ${cls}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${draw(r.s)}</svg>${t ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
 /** Relique en cours, grise au départ. n couleurs : 1 mauve, 2 bleu, 3 blanc, 4 cadre, 5 fond */
