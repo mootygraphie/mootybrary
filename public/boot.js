@@ -21,7 +21,7 @@
       const w = x.q.split(' '), q = document.createElement('blockquote'), c = document.createElement('cite'), v = Math.min(.07, 1.3 / w.length); say.style.setProperty('--v', v + 's'); say.style.setProperty('--n', w.length); if (x.q.length > 120) q.className = x.q.length > 180 ? 'long xl' : 'long';
       w.forEach((t, i) => { const s = document.createElement('span'); s.style.setProperty('--i', i); s.textContent = t; q.append(s, ' '); }); c.textContent = x.t + (x.a ? ', ' + x.a : ''); say.append(q, c); write({ ...m, n: (m.n || 0) + 1 });
     } else say.append(p);
-    need = x ? Math.min(4400, 2600 + x.q.length * 12) : 2600; // toujours au moins un tour complet de la lune
+    need = x ? Math.min(4400, 2600 + x.q.length * 12) : 2600; // toujours au moins un tour complet de la comète
     end = again ? 1 : null;
   }
   // Un toucher suffit pour entrer, dès que l'appli est prête
