@@ -309,3 +309,12 @@ test('vivier : complet, sans doublon avec le catalogue', async () => {
   const known = new Set(CATALOG.flatMap(b => b.g)); for (const b of POOL) { assert.ok(b.t && b.a && b.y > 1700 && b.y <= 2026 && b.g.every(g => known.has(g)), b.t); assert.ok(!b.isbn || isbn13(b.isbn), b.t); assert.ok(!b.cover || /^https:\/\/(covers\.openlibrary\.org|is1-ssl\.mzstatic\.com)\/\S+\.jpg$/.test(b.cover), b.t); assert.ok(!all.some(o => o !== b && owned(o, b)), b.t); }
   assert.ok(recommend(demo().map(b => ({ ...b, st: 'lu', r: 4 })).concat(CATALOG.map(b => ({ ...b, st: 'pal' }))), all).length > 100, 'il en reste quand tout le catalogue est déjà là');
 });
+
+test('quiz du jour : la roue et le nombre de questions qui restent', async () => {
+  const { roue, reste } = await import('../public/roue.js'), n = (h, c) => h.split(`class="${c}`).length - 1;
+  const vide = roue(), cours = roue(['ok', 'ko'], 2), fin = roue(['ok', 'ok', 'ko', 'ok', 'ok']);
+  assert.deepEqual([n(vide, 'rp'), n(vide, 'rv'), n(vide, 'rx'), n(vide, 'rv cur')], [0, 5, 0, 0]);
+  assert.deepEqual([n(cours, 'rp'), n(cours, 'rx'), n(cours, 'rv cur')], [1, 1, 1]);
+  assert.deepEqual([n(fin, 'rp'), n(fin, 'rx')], [4, 1]); assert.match(fin, /4 parts sur 5/); assert.doesNotMatch(vide + cours + fin, /NaN|undefined/);
+  assert.match(reste(5), /Tes <b>5<\/b>.*questions<br>t'attendent/); assert.match(reste(1), /Plus que <b>1<\/b>.*question<br>/);
+});

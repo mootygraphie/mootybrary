@@ -11,7 +11,7 @@
 --fx:-6;--fy:60;--rd:0px;--rb:0px;--rm:0px;--rz:46%;--el:#14101c;--nk:#14101c;--foin:var(--p);--ef:var(--ta);
 & #phone{background:radial-gradient(color-mix(in srgb,var(--tz) 70%,var(--p)) 1.2px,#0000 1.6px) 0 0/9px 9px,var(--bg)}
 & :is(.card,.but,.vol,.ac,.quad p,.recs button,.cof3 span,.chf :is(.c2,.c3),.pass,.tray,.colls button){background:#fff;box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}& :is(.daily,.act,.au,.tir button,.chf .c1,.duel>button){box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}& .wl article{box-shadow:0 0 0 2px var(--nk),5px 5px 0 var(--nk)}& .chf .c2:is(span,a,button){background:var(--tz)}& .dark :is(.card,.cof3 span){background:var(--t3)}
-& :is(.daily,.act)::after{display:none}& .daily{background:radial-gradient(color-mix(in srgb,var(--t3) 80%,#0000) 2.2px,#0000 2.7px) 0 0/10px 10px,var(--ta)}& .dmid strong{color:var(--tz)}
+& :is(.daily,.act)::after{display:none}& .daily{background:radial-gradient(color-mix(in srgb,var(--t3) 80%,#0000) 2.2px,#0000 2.7px) 0 0/10px 10px,var(--ta)}& .dtx{color:var(--tz)}
 & :is(.btn,.dgo,.chip[aria-pressed=true],.seg4 [aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--nk),3px 3px 0 var(--nk)}& .btn:not(.alt){background:var(--ta)}& .dgo,& .dark .btn:not(.alt){background:var(--tz);color:var(--nk)}& .chip:not([aria-pressed=true]),& .seg4,& .part{box-shadow:inset 0 0 0 2px var(--nk)}
 & .bar{height:9px!important;border-radius:0!important;box-shadow:0 0 0 2px var(--nk)}& .bar i{border-radius:0!important}
 & .cv:not(:has(>img))>.art::before{display:none}& .pla::after,& .floor{height:6px;border-radius:0;background:var(--nk);box-shadow:none}& .step{box-shadow:inset 0 0 0 2px var(--nk)}

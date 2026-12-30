@@ -6,6 +6,7 @@ import * as G from './game.js';
 import * as W from './gains.js';
 import * as K from './collections.js';
 import * as D from './decors.js';
+import { reste, roue } from './roue.js';
 import { THEMES, theme, icone, symboles, symbole, etape, PALIERS } from './themes.js';
 import { incipit, excerpt, misnamed, doubled } from './plot.js';
 import { byAuthor, demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
@@ -50,16 +51,16 @@ let chr; function cheer() {
     setMeta({ tro: [...(old || []), ...neu] }); if (old) toast(neu.length > 1 ? `${neu.length} nouveaux trophées : ${neu.join(', ')}` : `Nouveau trophée : ${neu[0]}`); if (tab() === 'reliques' && !sheet.open) render(true);
   }, 2600);
 }
-/** Case du quiz du jour : la note et le temps avant le prochain une fois joué, la reprise ou le départ sinon */
-const FLAME = '<svg viewBox="0 0 22 26" aria-hidden="true"><path fill="#3a2080" d="M11.500 1c1 5 8.500 8 8.500 15a9 9 0 0 1-18 0c0-4 2-6 3.500-8 .5 2 1.500 3 2.500 3.500C8 7 9 3.500 11.500 1z"/><path fill="var(--p)" d="M11 14c.5 2.500 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z"/></svg>';
+/** Case du quiz du jour : la roue, puis la note et le temps avant le prochain une fois joué, les questions qui restent sinon */
+const FLAME = '<svg viewBox="0 0 22 26" aria-hidden="true"><path class="fl" d="M11.500 1c1 5 8.500 8 8.500 15a9 9 0 0 1-18 0c0-4 2-6 3.500-8 .5 2 1.500 3 2.500 3.500C8 7 9 3.500 11.500 1z"/><path fill="var(--p)" d="M11 14c.5 2.500 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z"/></svg>';
 /** Symbole de la série : celui du thème, qui évolue avec les jours, sinon la comète choisie ou la flamme */
 const serie = n => { const t = theme(meta); return t ? D.comete(t.s) || symbole(t.k, t.s, etape(n)) : D.comete(meta.deco?.c) || FLAME; };
 function dayCard(lu) {
   const done = (meta.days || []).at(-1) === today(), q = !done && meta.dq?.d === today() && meta.dq.qs?.length ? meta.dq : null, n = G.streakNow(meta, today()), ok = meta.dayOk;
-  const log = done ? meta.dayLog || Array.from({ length: 5 }, (_, i) => i < ok ? 'ok' : '') : q?.log || [], txt = !lu.length ? 'Termine un livre pour débloquer les questions' : q ? `Question<br>${Math.min(q.i + 1, q.qs.length)} sur ${q.qs.length}` : done ? 'Joué' : 'Cinq questions t\'attendent';
+  const log = done ? meta.dayLog || Array.from({ length: 5 }, (_, i) => i < ok ? 'ok' : '') : q?.log || [], left5 = q ? Math.max(1, q.qs.length - q.i) : 5;
+  const txt = done ? `${ok != null ? `<span class="dbig">${ok}<small>/ 5</small></span>` : '<strong class="dtx">Joué</strong>'}<span class="dclk">Prochain quiz dans <b id="dclk">${left()}</b></span>` : lu.length ? `${reste(left5)}<span class="dgo">${q ? 'Reprendre' : 'Jouer'}</span>` : '<strong class="dtx">Termine un livre pour débloquer les questions</strong>';
   return `<button class="daily" ${done ? 'disabled' : ''} data-act="daily"><span class="dtop"><b>Quiz du jour</b>${n ? `<span class="dser">${serie(n)}${pl(n, 'jour')} de suite</span>` : ''}</span>
-    <span class="dmid${done && ok != null ? ' fin' : ''}">${done && ok != null ? `<span class="dbig">${ok}<small>/ 5</small></span>` : `<strong>${txt}</strong>`}${lu.length ? `<span class="dbar" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${log[i] || ''}"></i>`).join('')}</span>` : ''}</span>
-    ${done ? `<span class="dclk"><span>Prochain quiz dans</span><b id="dclk">${left()}</b></span>` : lu.length ? `<span class="dgo">${q ? 'Reprendre' : 'Jouer'}</span>` : ''}</button>`;
+    <span class="dmid">${roue(log, q ? q.i : -1)}<span class="dcol">${txt}</span></span></button>`;
 }
 /* ---------- récompenses du quiz du jour ---------- */
 const nextBox = () => { const { dans } = W.prochain(G.streakNow(meta, today())); return dans > 1 ? `Prochain coffre dans ${dans} jours de quiz` : 'Un coffre au prochain quiz'; };

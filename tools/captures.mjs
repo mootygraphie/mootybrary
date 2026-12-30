@@ -44,7 +44,7 @@ const jour = async p => { await p.locator('.dgo').first().click(); for (let i = 
 const offre = async p => { await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('mootybrary2')); Object.assign(o.meta.rec, { td: ['n'], opt: ['c-nebuleuse', 'p-bibliotheque', 'f-paon'] }); localStorage.setItem('mootybrary2', JSON.stringify(o)); }); await p.reload(); await p.waitForSelector('.but'); await p.evaluate(() => { document.querySelector('#boot').hidden = true; }); };
 // nom : [page, étapes, repères (sélecteur, ou [sélecteur, x, y] en fraction de l'élément), hauteur]
 const S = {
-  accueil: ['accueil', [], ['.now .ni', '.dgo', '.but', '.chf', ['.stl[href="#souhaits"]', .5, 1.2], ['.stl[href="#compte"]', .5, 1.2], '#nav button', '#nav a'], 780],
+  accueil: ['accueil', [], ['.now .ni', '.dgo', '.but', '.chf', ['.stl[href="#souhaits"]', .5, 1.2], ['.stl[href="#compte"]', .5, 1.2], '#nav button', '#nav a'], 960],
   tiroirs: ['accueil', [h2('Mes tiroirs', 40)], ['.tir .loans', '.tir .quotes', '.tir .epubs'], 522],
   chercher: ['accueil', [act('add'), fill('#sq', 'asimov'), wait(700), p => p.evaluate(() => document.activeElement.blur())], ['#sheet .chips', '#sq', '.cv1', '[data-v="scan"]:not(.chip)', '.hit .dup, .hit .row'], 780],
   scan: ['accueil', [act('add'), act('mode', 'scan'), wait(900)], ['.cam', '#sheet .row .btn', '#isbn'], 620],
