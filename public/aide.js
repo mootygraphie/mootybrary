@@ -55,7 +55,7 @@ const CH = [
   ] },
   { k: 'defis', t: 'Défis et trophées', d: 'Objectifs du mois, duel, passeport, trophées', i: 'trophees', s: [
     { t: 'Les défis du mois', p: ['Cinq objectifs, renouvelés chaque mois. Ils se cochent tout seuls.'], i: 'defis', r: ['L\'<b>avancée</b> de chaque défi, à droite. L\'étoile s\'allume quand il est réussi.', '<b>Duel de livres</b>, juste en dessous.'] },
-    { t: 'Le duel de livres', p: ['Deux livres notés s\'affrontent : touche celui que tu préfères. Au fil des duels, « Ton vrai top » se dessine en bas de l\'écran, parfois différent de tes étoiles.'], i: 'duel' },
+    { t: 'Le duel de livres', p: ['Deux livres notés s\'affrontent : touche celui que tu préfères. Au fil des duels, « Ton vrai top » se dessine en bas de l\'écran : tes trois premiers en grand, puis la liste jusqu\'à la dixième place. Il est parfois différent de tes étoiles.'], i: 'duel' },
     { t: 'Le passeport', p: ['Un tampon par pays d\'auteur, avec le nombre de livres et la date de ta première lecture. Si un auteur est inconnu, l\'appli te demande d\'où il vient.'], i: 'passeport', n: 'Choisis bien le pays : il ne peut pas encore être corrigé ensuite.' },
     { t: 'Les trophées', p: ['Il y en a 46, dont 7 secrets. L\'anneau montre ton avancée. Touche un trophée pour savoir comment le gagner. Une fois gagné, il reste.'], i: 'trophees', b: [['Voir mes trophées', 'visit', 'reliques']] }
   ] },

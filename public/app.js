@@ -675,8 +675,8 @@ function relicSheet(b) { const r = G.relic(b); show(`<div class="end"><div class
 function duelSheet(win) {
   const lu = of('lu').filter(b => b.r); if (lu.length < 2) return toast('Note au moins deux livres.');
   const a = lu[Math.random() * lu.length | 0], c = lu.filter(b => b !== a).sort((x, y) => Math.abs((x.elo || 1000) - (a.elo || 1000)) - Math.abs((y.elo || 1000) - (a.elo || 1000)) + (Math.random() - .5) * 60)[0]; ui.pair = [a, c];
-  const top = [...lu].filter(b => b.elo).sort((x, y) => y.elo - x.elo).slice(0, 5);
-  show(`<div class="duel">${ui.pair.map(b => `<button data-act="win" data-id="${esc(b.id)}" style="${tint(b)}">${cv(b)}<strong>${esc(b.t)}</strong></button>`).join('<b class="vs">VS</b>')}</div>${top.length ? `<div class="bd"><h2>Ton vrai top</h2><ol class="top">${top.map(b => `<li>${cv(b)}<span>${esc(b.t)}</span></li>`).join('')}</ol></div>` : '<p class="bd ctr">Touche celui que tu garderais sur une île déserte.</p>'}`, 'full');
+  const top = [...lu].filter(b => b.elo).sort((x, y) => y.elo - x.elo).slice(0, 10), rest = top.slice(3);
+  show(`<div class="duel">${ui.pair.map(b => `<button data-act="win" data-id="${esc(b.id)}" style="${tint(b)}">${cv(b)}<strong>${esc(b.t)}</strong></button>`).join('<b class="vs">VS</b>')}</div>${top.length ? `<div class="bd"><h1>Ton vrai top</h1><ol class="top3">${top.slice(0, 3).map((b, i) => `<li><b>${i + 1}</b>${cv(b)}<strong>${esc(b.t)}</strong><span>${esc(b.a)}</span></li>`).join('')}</ol>${rest.length ? `<ol class="top card" start="4">${rest.map(b => `<li>${esc(b.t)}</li>`).join('')}</ol>` : ''}</div>` : '<p class="bd ctr">Touche celui que tu garderais sur une île déserte.</p>'}`, 'full');
 }
 /* Rétrospective en stories */
 let rs;
