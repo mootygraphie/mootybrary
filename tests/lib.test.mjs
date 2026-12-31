@@ -362,7 +362,15 @@ test('cycles commencés : tomes chez moi, tomes qui manquent', () => {
   const A = 'Isaac Asimov', B = (t, a, st, o) => ({ id: t, t, a, st, ...o }), l = [B('Les Robots', A, 'lu', { cy: 'Robots', cn: 1 }), B('Les Cavernes d\'acier', A, 'pal', { cy: 'Robots', cn: 3 }), B('Face aux feux du soleil', A, 'wish', { cy: 'Robots', cn: 4 }), B('Seconde Fondation', A, 'lu', { cy: 'Trantor', cn: 8 }), B('Fondation', A, 'lu', { cz: -1 }), B('Truc', 'X Y', 'lu', { cy: 'Machin', cn: 3 }), B('Machin zéro', 'X Y', 'lu', { cy: 'Machin', cn: 0 }), B('Dune', 'Frank Herbert', 'wish', { cy: 'Dune', cn: 1 }), B('Millénium : Les Hommes qui n\'aimaient pas les femmes', 'Stieg Larsson', 'lu', { cy: 'Millénium', cn: 1 })];
   const S = series(l), v = cy => S.find(s => s.cy === cy), m = cy => v(cy).l.map(x => (x.b ? x.b.st : '-') + x.n).join(' ');
   assert.deepEqual(S.map(s => s.cy), ['Machin', 'Millénium', 'Robots', 'Trantor']);
-  assert.equal(m('Robots'), 'lu1 -2 pal3 wish4 -5 -6'); assert.deepEqual([v('Robots').has, v('Robots').all], [2, 6]); assert.deepEqual(v('Robots').l[1].m, { t: 'Un défilé de robots', a: A, cy: 'Robots', cn: 2 });
+  assert.equal(m('Robots'), 'lu1 -2 pal3 wish4 -5 -6 -7'); assert.deepEqual([v('Robots').has, v('Robots').all], [2, 7]); assert.deepEqual(v('Robots').l[1].m, { t: 'Un défilé de robots', a: A, cy: 'Robots', cn: 2 });
   assert.equal(m('Trantor'), 'lu1 -2 -4 -5 -6 -7 lu8'); assert.equal(m('Machin'), 'lu0 -1 -2 lu3'); assert.equal(v('Machin').all, 0); assert.equal(v('Millénium').all, 0); assert.equal(v('Millénium').l[3].m.a, 'David Lagercrantz'); assert.equal(v('Millénium').l[1].m.a, 'Stieg Larsson');
   const t = { t: 'Seconde Fondation', a: A, cy: 'Fondation', cn: 3 }, r = (tn, o) => ({ tn, t: 'Fondation', a: A, cover: 'c', ...o }), bon = r('Fondation - Tome 3 : Seconde Fondation'); assert.equal(leTome([r('Fondation'), r('Fondation, l\'intégrale'), r('Seconde Fondation', { lg: 'en' }), r('Seconde Fondation', { cover: null }), bon], t), bon);
+});
+import { retouche } from '../public/cycles.js';
+test('un cycle écrit de plusieurs façons ne fait qu\'une rangée ; « Nous les robots » passe au 7e', () => {
+  const A = 'Isaac Asimov', B = (t, o) => ({ id: t, t, a: A, st: 'lu', ...o }), l = [B('Les Robots', { cy: 'Le cycle des robots', cn: 1, cz: -1 }), B('Nous les robots', { cy: 'Robots', cn: 1, cz: 1 }), B('Les Cavernes d\'acier', { cy: 'Les Robots', cn: 3, cz: -1 }), B('Tyrann', { cy: 'L\'Empire', cn: 1 })];
+  assert.equal(series(l).length, 2); assert.equal(retouche(l).length, 3); assert.deepEqual(l.map(b => b.cy + b.cn), ['Robots1', 'Robots7', 'Robots3', 'L\'Empire1']); assert.equal(retouche(l).length, 0);
+  const R = series(l).find(s => s.cy === 'Robots'); assert.equal(R.l.map(x => (x.b ? '' : '-') + x.n).join(' '), '1 -2 3 -4 -5 -6 7'); assert.deepEqual([R.has, R.all], [3, 7]);
+  assert.deepEqual([saga({ t: 'Nous les robots', a: A }).cn, saga({ t: 'The Complete Robot', a: A }).cn, saga({ t: 'I, Robot', a: A }).cn], [7, 7, 1]);
+  assert.deepEqual(saga({ t: 'Hunger Games - Lever de soleil sur la moisson', a: 'Suzanne Collins' }), { cy: 'Hunger Games', cn: 5, t: 'Lever de soleil sur la moisson' }); assert.equal(saga({ t: 'Le Fou et l\'Assassin, tome 5 : Sur les rives de l\'art', a: 'Robin Hobb' }).cn, 5);
 });

@@ -1,7 +1,7 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
 import { affiche, az, cycle, deux, esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, loved, fromAuthor, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, wishes, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
-import { classe, saga, series, leTome } from './cycles.js';
+import { classe, saga, series, leTome, racine, retouche } from './cycles.js';
 import * as C from './cover.js';
 import * as G from './game.js';
 import * as W from './gains.js';
@@ -543,7 +543,7 @@ function cyclesView(max) {
 }
 /** Page d'un cycle : tous ses tomes */
 function cycleSheet(v) {
-  const s = series(books).find(s => norm(s.cy) === norm(v)); if (!s) return; const f = s.l.find(x => x.b)?.b; setTimeout(images, 900); ui.id = null;
+  const s = series(books).find(s => racine(s.cy) === racine(v)); if (!s) return; const f = s.l.find(x => x.b)?.b; setTimeout(images, 900); ui.id = null;
   show(`<div class="ah" style="${tint(f)}"><h1>${esc(s.cy)}</h1><p>${[who(f.a), combien(s)].map(esc).join(' · ')}</p></div><div class="bd"><div class="posters d3 cyg" data-cy="${esc(s.cy)}">${s.l.map(tome).join('')}</div></div>`, 'full');
 }
 /** Le livre tel que les boutiques le connaissent : couverture, ISBN, pages. null : pas de réponse. */
@@ -772,7 +772,7 @@ const goTxt = v => v === 'wish' ? `Ajouter : ${PRIO[ui.prio || 2].toLowerCase()}
 /** Cycle et numéro, avec les cycles déjà notés en suggestions. `i` : préfixe des champs */
 const cycleRow = (i, b = {}) => `<div class="row"><label style="flex:2">Cycle ou série<input id="${i}-c" maxlength="80" autocomplete="off" list="${i}-cs" placeholder="Facultatif" value="${esc(b.cy || '')}"></label><label style="flex:1">Numéro<input id="${i}-n" type="number" inputmode="decimal" min="0" max="999" step="any" value="${b.cn ?? ''}"></label></div><datalist id="${i}-cs">${[...new Set(books.map(x => x.cy).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr')).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
 /** Lit ces deux champs. Un cycle déjà noté garde son écriture : « dune » rejoint « Dune » */
-const readCycle = i => { const c = $(`#${i}-c`).value.trim().replace(/\s+/g, ' '), n = $(`#${i}-n`).value; return { cy: c ? books.find(b => b.cy && norm(b.cy) === norm(c))?.cy || c : null, cn: n === '' ? null : +n }; };
+const readCycle = i => { const c = $(`#${i}-c`).value.trim().replace(/\s+/g, ' '), n = $(`#${i}-n`).value; return { cy: c ? books.find(b => b.cy && b !== ui.neu && b.id !== ui.id && racine(b.cy) === racine(c))?.cy || c : null, cn: n === '' ? null : +n }; };
 const manual = (o = {}) => `<form id="man" class="stack">${where('m-s')}<label>Titre<input id="m-t" required maxlength="200" value="${esc(o.t || '')}"></label><label>Auteur<input id="m-a" required maxlength="120" value="${esc(o.a || '')}"></label><div class="row"><label style="flex:1">Pages<input id="m-p" type="number" inputmode="numeric" min="1" max="9999"></label><label style="flex:2">ISBN<input id="m-i" inputmode="numeric" value="${esc(o.isbn || '')}"></label></div>${cycleRow('m')}${goBtn()}</form>`;
 const tongue = l => { try { return 'en ' + new Intl.DisplayNames('fr', { type: 'language' }).of(l.split('-')[0]); } catch { return l; } };
 function hit(b) { const h = books.find(x => same(x, b)); return `<div class="hit"><span>${cv(h || b)}</span><div><strong>${esc(b.t)}</strong><span class="mut">${esc(neat(b.a))}${b.y ? ', ' + b.y : ''}${b.lg && b.lg !== 'fr' ? ` · ${tongue(b.lg)}` : ''}</span>${h ? `<button class="btn dup" data-act="open" data-id="${esc(h.id)}">Tu l'as déjà : ${ST[h.st]}</button>` : `<div class="row">${[['lu', 'Lu'], ['cours', 'En cours'], ['pal', 'PAL'], ['wish', 'Envie']].map(([k, l]) => `<button class="chip" data-act="take" data-id="${esc(b.id)}" data-st="${k}">${l}</button>`).join('')}</div><button class="lk" data-act="prep" data-id="${esc(b.id)}">Modifier avant d'ajouter</button>`}</div></div>`; }
@@ -820,7 +820,7 @@ function scanned(b, i, down) {
 /** Range les livres déjà là dans les cycles connus et remet leurs titres au propre. Attend la version du serveur et qu'aucune fiche ne soit ouverte, puis montre ce qui a changé. */
 let cyT; function cycles() {
   clearTimeout(cyT); if (!ready || LIVE && !navigator.onLine) return; if (sheet.open || $('#mots')) return cyT = setTimeout(cycles, 4000);
-  const l = books.filter(b => classe(b, books)); if (!l.length) return; for (const b of l) S.put(b); if (l.some(b => b.st === 'wish')) publish();
+  const l = [...new Set([...books.filter(b => classe(b, books)), ...retouche(books)])]; if (!l.length) return; for (const b of l) S.put(b); if (l.some(b => b.st === 'wish')) publish();
   render(true); if (l.length < 3) return toast(l.length > 1 ? 'Deux livres rangés dans leur cycle.' : `Rangé dans le cycle ${l[0].cy}.`);
   const m = new Map(); for (const b of [...l].sort((x, y) => az(x, y))) m.set(b.cy, [...(m.get(b.cy) || []), b]);
   show(`<div class="bd stack cyl"><h1>Tes cycles sont rangés</h1><p>${l.length} livres reconnus. Touche un livre pour le corriger avec « Modifier la fiche ».</p>${[...m].map(([c, g]) => `<section class="card"><h2>${esc(c)}</h2>${g.map(b => `<button data-act="open" data-id="${esc(b.id)}"><b>${b.cn == null ? '–' : deux(b.cn)}</b><span>${esc(b.t)}${b.t0 ? `<small>avant : ${esc(b.t0)}</small>` : ''}</span></button>`).join('')}</section>`).join('')}<button class="btn" data-act="close">C'est bon</button></div>`, 'full');
