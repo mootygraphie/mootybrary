@@ -468,10 +468,10 @@ summary{min-height:58px;display:flex;align-items:center;gap:10px;cursor:pointer;
 /* Grand écran : la case du quiz et celle de la relique côte à côte, sur les colonnes des chiffres du dessous */
 @media(min-width:760px) and (min-height:500px){.pad:has(>.daily+.but){display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}.daily:has(+.but){grid-column:span 2}.daily:has(+.but) .dmid{grid-template-columns:200px auto;justify-content:center;gap:44px;margin-block:auto;padding-block:4px 14px}
 .daily+.but{position:relative;margin:0;padding:22px 16px;border-radius:30px;grid-template-columns:1fr;align-content:center;justify-items:center;gap:16px;text-align:center}.daily+.but>:is(.rel,.cof){width:104px}.daily+.but>.ic{position:absolute;right:18px;top:20px}}
-/* Livres de trois quarts (31/12) : .cv garde la place du livre, .bk le tourne, .fa est la face, ::before la tranche des pages, .bn et .bs le bandeau de la PAL */
+/* Livres de trois quarts (31/12) : .cv garde la place du livre, .livre3 le tourne, .fa est la face, ::before la tranche des pages, .bn et .bs le bandeau de la PAL */
 .cv{overflow:visible!important;background:none!important;box-shadow:none!important;content-visibility:auto}@supports(overflow-clip-margin:1px){.cv{overflow-clip-margin:26px}}
-.bk{position:absolute;inset:2% 10% 3% 1%;transform-style:preserve-3d;transform:perspective(500cqw) rotateY(-29deg)}
-.bk::before{content:"";position:absolute;left:100%;top:.8%;bottom:.8%;width:24cqw;transform-origin:0 50%;transform:rotateY(90deg);background:linear-gradient(90deg,#0000,#5a40281f),repeating-linear-gradient(90deg,#f8f1e1 0 1.5px,#dccfb6 1.5px 2.5px)}
+.livre3{position:absolute;inset:2% 10% 3% 1%;transform-style:preserve-3d;transform:perspective(500cqw) rotateY(-29deg)}
+.livre3::before{content:"";position:absolute;left:100%;top:.8%;bottom:.8%;width:24cqw;transform-origin:0 50%;transform:rotateY(90deg);background:linear-gradient(90deg,#0000,#5a40281f),repeating-linear-gradient(90deg,#f8f1e1 0 1.5px,#dccfb6 1.5px 2.5px)}
 .cv::after{content:"";position:absolute;z-index:-1;left:-4%;right:-6%;bottom:-6%;height:15%;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,#1c075780,#1c075738 55%,#1c075700)}
 .fa{position:absolute;inset:0;overflow:hidden;border-radius:3px 1px 1px 3px;background:var(--c);backface-visibility:hidden}.fa::after{z-index:1}.cad{border-radius:0}
 .bn{position:absolute;left:-1px;right:-1px;bottom:13%;height:20%;transform:translateZ(1px);display:grid;place-items:center;color:var(--kt3);font:400 clamp(6px,12.500cqw,26px)/1 var(--ft);letter-spacing:-.02em;white-space:nowrap;background:linear-gradient(90deg,#0003,#fff3 6%,#0000 16%),linear-gradient(#fff3,#0000 30%),var(--p);box-shadow:0 4px 7px -3px #0009}

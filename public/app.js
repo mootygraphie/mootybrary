@@ -9,7 +9,7 @@ import * as K from './collections.js';
 import * as D from './decors.js';
 import { reste, roue } from './roue.js';
 import { THEMES, theme, icone, symboles, symbole, etape, PALIERS } from './themes.js';
-import { incipit, excerpt, misnamed, doubled } from './plot.js';
+import { incipit, excerpt, cutShort, misnamed, doubled } from './plot.js';
 import { byAuthor, demoStore, fireStore, online, editions, byIsbn, apple, plots, themes, born } from './store.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet'), root = document.documentElement;
@@ -125,7 +125,7 @@ const cyc = (s, i) => tone(+s[i % s.length]), tint = b => cyc('0201', hash(b.id)
 // Google : zoom=3 fait 575 px, zoom=0 est l'original du même visuel. (fife= peut renvoyer une autre édition, on l'évite.)
 const sized = (u, w) => (/fife=/.test(u) ? u.replace(/fife=w\d+/, 'fife=w' + w) : u.replace(/&zoom=\d$/, w > 600 ? '&zoom=0' : '&zoom=3')).replace(/\/\d+x\d+bb\.jpg$/, `/${w}x${w * 2}bb.jpg`);
 /** Livre de trois quarts : la face, puis le bandeau s'il est dans la PAL. La tranche et l'ombre sont en CSS. */
-const book3 = (face, st = '', pal) => `<span class="cv" style="${st}"><span class="bk"><span class="fa">${face}</span>${pal ? '<span class="bn">À lire</span><span class="bs"></span>' : ''}</span></span>`;
+const book3 = (face, st = '', pal) => `<span class="cv" style="${st}"><span class="livre3"><span class="fa">${face}</span>${pal ? '<span class="bn">À lire</span><span class="bs"></span>' : ''}</span></span>`;
 const cv = (b, w, cad = '') => { const u = src(b, typeof w === 'string' ? 1600 : 600), r = G.relic(b); return book3(`<span class="art"><b>${esc(b.t)}</b><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg><i>${esc(b.a)}</i></span>${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : ''}${cad}`, `--c:${col(b)};--t:${ink(b)}`, b.st === 'pal' && (w || !inPal())); }; // sur la page PAL, tout est à lire : pas de bandeau, sauf sur la fiche
 // Google renvoie une image grise de taille fixe quand il n'a pas la couverture : on garde alors la couverture dessinée.
 const blank = i => ['128x170', '300x391', '575x750'].includes(i.naturalWidth + 'x' + i.naturalHeight);
@@ -628,12 +628,12 @@ async function forge() {
 }
 /** Prépare les phrases du prochain écran d'ouverture : citations gardées et débuts de romans lus dans les EPUB (b.inc) */
 function keepPhrases() {
-  if (!ready) return; const l = books.filter(b => b.st !== 'wish').flatMap(b => [...(b.quotes || []).map(excerpt), b.inc].filter(Boolean).map(q => ({ q, t: b.t, a: neat(who(b.a)) })));
+  if (!ready) return; const l = books.filter(b => b.st !== 'wish').flatMap(b => [...(b.quotes || []).map(excerpt), cutShort(b.inc) ? '' : b.inc].filter(Boolean).map(q => ({ q, t: b.t, a: neat(who(b.a)) })));
   for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0;[l[i], l[j]] = [l[j], l[i]]; } let last = null; const out = []; while (l.length && out.length < 40) { const i = Math.max(0, l.findIndex(x => x.t !== last)); last = l[i].t; out.push(...l.splice(i, 1)); } window.boot?.keep(out, hueOf());
 }
 async function openings() {
   if (openings.on || !ready) return; openings.on = true;
-  try { for (let b; (b = books.find(b => b.epub && b.inc == null && !openings.no?.has(b.id)));) { const id = b.id, had = novels.has(id), c = await novel(b); if (!had) novels.delete(id); b = get(id); if (!ready) return; if (!b) continue; if (!c.length) { (openings.no ||= new Set()).add(id); continue; } b.inc = incipit(c); save(b); keepPhrases(); await new Promise(r => setTimeout(r, 1500)); } } finally { openings.on = false; keepPhrases(); }
+  try { for (let b; (b = books.find(b => b.epub && (b.inc == null || cutShort(b.inc)) && !openings.no?.has(b.id)));) { const id = b.id, had = novels.has(id), c = await novel(b); if (!had) novels.delete(id); b = get(id); if (!ready) return; if (!b) continue; if (!c.length) { (openings.no ||= new Set()).add(id); continue; } b.inc = incipit(c); save(b); keepPhrases(); await new Promise(r => setTimeout(r, 1500)); } } finally { openings.on = false; keepPhrases(); }
 }
 /** Remplace l'année de réédition par celle de la première parution (b.fy : 1 trouvée, 2 corrigée à la main, -n essais ratés, b.ed l'ancienne, b.yv : vérifiée avec la naissance de l'auteur). */
 let dating = false;
