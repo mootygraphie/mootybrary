@@ -114,16 +114,20 @@ export function fromText(b, chapters) {
 }
 
 /* ---------- des phrases pour l'écran d'ouverture ---------- */
+/** Le point d'une initiale ou d'une abréviation (R. Daneel, J. R. R. Tolkien, Dr. Watson) ne finit pas une phrase : on le change en \u2024 le temps du découpage */
+const ABR = '\\p{Lu}|MM|Mr|Mrs|Ms|Dr|Pr|Prof|St|Ste|Lt|Sgt|Cap|Capt|Col|Gal|Gén', tie = t => t.replace(new RegExp(`(?<!\\p{L})(${ABR})\\.(?=\\s+\\p{Lu})`, 'gu'), '$1\u2024'), END = new RegExp(`(?<!\\p{L})(?:${ABR})\\.$`, 'u');
+/** Phrase gardée par une ancienne version et coupée après une initiale */
+export const cutShort = s => END.test(s || '');
 /** La première phrase du roman, telle qu'elle est écrite, ou '' si le début ne s'y prête pas (dialogue, lettre, préface) */
 export function incipit(chapters) {
-  const body = chapters.map(c => plain(c).replace(/[ \t]+/g, ' ').replace(/(?<!\p{L})(MM?|Mr|Mrs|Dr|St)\. (?=\p{Lu})/gu, '$1\u2024 ')).filter(c => c.length > 1500 && !/ISBN|©|copyright|dépôt légal|du même auteur|remerciements|table des matières|préface|avant-propos|introduction|avertissement|note (?:de|du|sur)|biographie/i.test(c.slice(0, 500)));
+  const body = chapters.map(c => tie(plain(c).replace(/[ \t]+/g, ' '))).filter(c => c.length > 1500 && !/ISBN|©|copyright|dépôt légal|du même auteur|remerciements|table des matières|préface|avant-propos|introduction|avertissement|note (?:de|du|sur)|biographie/i.test(c.slice(0, 500)));
   if (!body.length || !isFr(body.join('\n').slice(0, 9e3))) return '';
   for (const p of body[0].split('\n').map(s => s.trim()).slice(0, 60)) {
     if (p.length < 60 || !/[.!?…:»]$/.test(p) || !/\p{Ll}{3}/u.test(p)) continue;
     const l = p.split(/(?<=[.!?…])\s+(?=[\p{Lu}«—–])/u); let s = l.shift(); while (l.length && s.length < 35) s += ' ' + l.shift();
-    return s.length >= 30 && s.length <= 260 && /^\p{Lu}/u.test(s) && /[.!?…]$/.test(s) && !/[«»“”"\[\]*_]|—|–|\u2024$/.test(s) ? s.replaceAll('\u2024', '.') : '';
+    return s.length >= 30 && s.length <= 260 && /^\p{Lu}/u.test(s) && /[.!?…]$/.test(s) && !/[«»“”"\[\]*_]|—|–|\u2024$/.test(s) && !cutShort(s) ? s.replaceAll('\u2024', '.') : '';
   }
   return '';
 }
 /** Une citation gardée, raccourcie à ses premières phrases si elle est longue */
-export const excerpt = q => { q = q.replace(/\s+/g, ' ').trim().replace(/^[«"“]\s*|\s*[»"”]$/g, ''); if (q.length >= 12 && q.length <= 200) return q; let s = ''; for (const x of q.split(/(?<=[.!?…])\s+/)) { if ((s + ' ' + x).length > 200) break; s += (s ? ' ' : '') + x; } return s.length >= 25 ? s : ''; };
+export const excerpt = q => { q = q.replace(/\s+/g, ' ').trim().replace(/^[«"“]\s*|\s*[»"”]$/g, ''); if (q.length >= 12 && q.length <= 200) return q; let s = ''; for (const x of tie(q).split(/(?<=[.!?…])\s+/)) { if ((s + ' ' + x).length > 200) break; s += (s ? ' ' : '') + x; } return s.length >= 25 ? s.replaceAll('\u2024', '.') : ''; };

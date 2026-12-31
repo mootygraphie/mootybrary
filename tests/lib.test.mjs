@@ -326,3 +326,13 @@ test('de A à Z : un cycle se range à son nom, ses tomes dans l\'ordre des num�
   assert.equal(wishes(L.map(b => ({ ...b, a })), { k: 'titre', asc: true }).map(b => b.t).join('|'), want);
   assert.equal(cycle(L[0]), 'Dune, n° 2'); assert.equal(cycle(L[7]), 'Dune, n° 0'); assert.equal(cycle(L[8]), 'Dune, n° 1,5'); assert.equal(cycle(L[5]), 'Dune'); assert.equal(cycle(L[2]), '');
 });
+import { incipit, excerpt, cutShort } from '../public/plot.js';
+test('phrase d\'ouverture : une initiale ou une abréviation ne coupe pas la phrase', () => {
+  const suite = '\n' + 'Il marchait dans la rue et la ville était calme, avec des lumières sur les murs et un bruit de moteur au loin. '.repeat(20), un = s => incipit([s + suite]);
+  const R = 'Le policier venait d\'entrer dans la salle quand il vit que R. Sammy le regardait depuis la porte.';
+  assert.equal(un(R + ' Il soupira et posa son chapeau.'), R);
+  for (const s of ['Dans la maison du parc, le vieux J. R. R. Morel attendait la pluie avec les enfants.', 'Au bout de la rue, le Dr. Vasseur et M. Lenoir parlaient de la guerre et du froid.']) assert.equal(un(s + ' La nuit tombait sur la ville.'), s);
+  assert.equal(un('Le train est parti dans la nuit avec les soldats. R. Sammy est resté sur le quai.'), 'Le train est parti dans la nuit avec les soldats.');
+  assert.ok(cutShort('Il se rendit compte que R.')); assert.ok(!cutShort(R)); assert.ok(!cutShort('Il habite à Paris.')); assert.ok(!cutShort('')); assert.ok(!cutShort(null));
+  const q = 'Le robot R. Sammy regarde la ville. ' + 'Les gens passent dans la rue sans le voir. '.repeat(5); assert.ok(excerpt(q).startsWith('Le robot R. Sammy regarde la ville. Les gens')); assert.doesNotMatch(excerpt(q), /\u2024/);
+});
