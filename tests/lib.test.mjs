@@ -318,3 +318,11 @@ test('quiz du jour : la roue et le nombre de questions qui restent', async () =>
   assert.deepEqual([n(fin, 'rp'), n(fin, 'rx')], [4, 1]); assert.match(fin, /4 parts sur 5/); assert.doesNotMatch(vide + cours + fin, /NaN|undefined/);
   assert.match(reste(5), /Tes <b>5<\/b>.*questions<br>t'attendent/); assert.match(reste(1), /Plus que <b>1<\/b>.*question<br>/);
 });
+import { az, cycle } from '../public/lib.js';
+test('de A à Z : un cycle se range à son nom, ses tomes dans l\'ordre des numéros', () => {
+  const L = [{ t: 'Le Messie de Dune', cy: 'Dune', cn: 2 }, { t: 'Terre et Fondation', cy: 'Fondation', cn: 10 }, { t: 'Zoo' }, { t: 'Ébène' }, { t: 'Fondation', cy: 'Fondation', cn: 1 }, { t: 'Hors-série', cy: 'Dune' }, { t: 'Dune', cy: 'Dune', cn: 1 }, { t: 'Prélude', cy: 'Dune', cn: 0 }, { t: 'Nouvelle', cy: 'Dune', cn: 1.5 }, { t: 'Seconde Fondation', cy: 'fondation', cn: 3 }, { t: 'Cristal' }], a = 'Moi';
+  const want = 'Cristal|Prélude|Dune|Nouvelle|Le Messie de Dune|Hors-série|Ébène|Fondation|Seconde Fondation|Terre et Fondation|Zoo';
+  assert.equal([...L].sort((x, y) => az(x, y)).map(b => b.t).join('|'), want);
+  assert.equal(wishes(L.map(b => ({ ...b, a })), { k: 'titre', asc: true }).map(b => b.t).join('|'), want);
+  assert.equal(cycle(L[0]), 'Dune, n° 2'); assert.equal(cycle(L[7]), 'Dune, n° 0'); assert.equal(cycle(L[8]), 'Dune, n° 1,5'); assert.equal(cycle(L[5]), 'Dune'); assert.equal(cycle(L[2]), '');
+});
