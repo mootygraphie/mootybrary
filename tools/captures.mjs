@@ -60,6 +60,7 @@ const S = {
   pret: ['accueil', [open('Dune'), tap('#side-lire'), to('.vol2', 70)], ['.rate button', '[data-act="avis"]', '#tl-pret', '#tl-caps'], 560],
   vitrine: ['biblio', [], [], 780], accordeon: ['biblio', [act('view', 'accordeon')], [], 780], mosaique: ['biblio', [act('view', 'mosaique')], [], 780], carrousel: ['biblio', [act('view', 'carrousel'), p => p.evaluate(() => { document.querySelector('.rail').scrollLeft = 264; }), wait(500)], [], 780], journal: ['biblio', [act('view', 'journal')], [], 780], auteurs: ['biblio', [act('view', 'auteurs')], [], 780],
   filtrer: ['biblio', [act('view', 'mosaique'), tap('[data-act="find"]'), act('withpal', '1')], ['.switch', ['[data-act="find"]', -.12, .5], '#q', '[data-act="sort"]', '[data-act="withpal"]'], 780],
+  cycles: ['biblio', [act('view', 'cycles'), wait(400)], [], 780],
   auteur: ['biblio', [act('view', 'auteurs'), p => p.locator('.au', { hasText: 'Asimov' }).click(), wait(400)], [], 620],
   pal: ['pal', [act('more'), to('.v-pal>.lib', 24)], ['.switch', '#pq', ['.ly:nth-child(2)', 0, .5], ['.ly:nth-child(3) i', 1.5, .5], '.all'], 622],
   choisir: ['pal', [to('.acts2', 16)], ['[data-act="oracle"]', '[data-act="blind"]', '[data-act="deck"]', '.gauge'], 682],

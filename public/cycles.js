@@ -1,6 +1,6 @@
 // Les cycles connus : reconnaît un livre à son titre et à son auteur, donne son cycle, son numéro et son titre au propre.
 import { norm, segs } from './lib.js';
-// Cycle|nom de l'auteur|tomes dans l'ordre (de parution). « ~ » : autre écriture, remise au propre ; « = » : autre titre du même livre, gardé tel quel. Seulement des ordres sûrs.
+// Cycle|nom de l'auteur|tomes dans l'ordre (de parution). « ~ » : autre écriture, remise au propre ; « = » : autre titre du même livre, gardé tel quel ; « @ » : auteur, s'il change en cours de cycle. « + » après le nom : la liste s'arrête avant la fin du cycle. Seulement des ordres sûrs.
 const RAW = `Dune|herbert|Dune;Le Messie de Dune=Dune Messiah;Les Enfants de Dune;L'Empereur-Dieu de Dune;Les Hérétiques de Dune;La Maison des mères
 Robots|asimov|Les Robots~Robots=I, Robot=Nous les robots;Un défilé de robots;Les Cavernes d'acier;Face aux feux du soleil;Les Robots de l'aube;Les Robots et l'Empire
 Empire|asimov|Tyrann=Poussière d'étoiles;Les Courants de l'espace;Cailloux dans le ciel
@@ -12,10 +12,10 @@ Trilogie de la Conurb|gibson|Neuromancien;Comte Zéro;Mona Lisa s'éclate
 Le Problème à trois corps|liu|Le Problème à trois corps;La Forêt sombre;La Mort immortelle
 Le Guide du voyageur galactique|adams|Le Guide du voyageur galactique=H2G2;Le Dernier Restaurant avant la fin du monde;La Vie, l'Univers et le Reste;Salut, et encore merci pour le poisson;Globalement inoffensive
 The Expanse|corey|L'Éveil du Léviathan;La Guerre de Caliban;La Porte d'Abaddon;Les Feux de Cibola;Les Jeux de Némésis;Les Cendres de Babylone;Le Soulèvement de Persépolis;La Colère de Tiamat;La Chute du Léviathan
-Ender|card|La Stratégie Ender;La Voix des morts;Xénocide;Les Enfants de l'esprit
+Ender+|card|La Stratégie Ender;La Voix des morts;Xénocide;Les Enfants de l'esprit
 Les Voyageurs|chambers|L'Espace d'un an;Libration;Archives de l'exode;La Galaxie vue du sol
 Histoires de moine et de robot|chambers|Un psaume pour les recyclés sauvages;Une prière pour les cimes timides
-Le Rempart Sud|vandermeer|Annihilation;Autorité;Acceptation
+Le Rempart Sud|vandermeer|Annihilation;Autorité;Acceptation;Absolution
 Les Odyssées de l'espace|clarke|2001 : L'Odyssée de l'espace;2010 : Odyssée deux;2061 : Odyssée trois;3001 : L'Odyssée finale
 Rama|clarke|Rendez-vous avec Rama;Rama II;Les Jardins de Rama;Rama révélé
 Chronique du tueur de roi|rothfuss|Le Nom du vent;La Peur du sage
@@ -24,22 +24,22 @@ MaddAddam|atwood|Le Dernier Homme;Le Temps du déluge;MaddAddam
 Shining|king|Shining;Docteur Sleep
 La Tour sombre|king|Le Pistolero;Les Trois Cartes;Terres perdues;Magie et Cristal;Les Loups de la Calla;Le Chant de Susannah;La Tour sombre;La Clé des vents
 Bill Hodges|king|Mr. Mercedes;Carnets noirs;Fin de ronde
-Millénium|larsson,lagercrantz|Les Hommes qui n'aimaient pas les femmes;La Fille qui rêvait d'un bidon d'essence et d'une allumette;La Reine dans le palais des courants d'air;Ce qui ne me tue pas;La Fille qui rendait coup pour coup;La Fille qui devait mourir
-L'Assassin royal|hobb|L'Apprenti assassin;L'Assassin du roi;La Nef du crépuscule;Le Poison de la vengeance;La Voie magique;La Reine solitaire;Le Prophète blanc;La Secte maudite;Les Secrets de Castelcerf;Serments et Deuils;Le Dragon des glaces;L'Homme noir;Adieux et Retrouvailles
-Les Annales du Disque-monde|pratchett|La Huitième Couleur;Le Huitième Sortilège;La Huitième Fille;Mortimer;Sourcellerie;Trois Sœurcières;Pyramides;Au guet !
+Millénium+|larsson,lagercrantz|Les Hommes qui n'aimaient pas les femmes;La Fille qui rêvait d'un bidon d'essence et d'une allumette;La Reine dans le palais des courants d'air;Ce qui ne me tue pas@David Lagercrantz;La Fille qui rendait coup pour coup@David Lagercrantz;La Fille qui devait mourir@David Lagercrantz
+L'Assassin royal+|hobb|L'Apprenti assassin;L'Assassin du roi;La Nef du crépuscule;Le Poison de la vengeance;La Voie magique;La Reine solitaire;Le Prophète blanc;La Secte maudite;Les Secrets de Castelcerf;Serments et Deuils;Le Dragon des glaces;L'Homme noir;Adieux et Retrouvailles
+Les Annales du Disque-monde+|pratchett|La Huitième Couleur;Le Huitième Sortilège;La Huitième Fille;Mortimer;Sourcellerie;Trois Sœurcières;Pyramides;Au guet !
 Le Seigneur des anneaux|tolkien|La Communauté de l'anneau=La Fraternité de l'anneau;Les Deux Tours;Le Retour du roi
 La Passe-miroir|dabos|Les Fiancés de l'hiver;Les Disparus du Clairdelune;La Mémoire de Babel;La Tempête des échos
 À la croisée des mondes|pullman|Les Royaumes du Nord;La Tour des anges;Le Miroir d'ambre
 Harry Potter|rowling|Harry Potter à l'école des sorciers;Harry Potter et la Chambre des secrets;Harry Potter et le Prisonnier d'Azkaban;Harry Potter et la Coupe de feu;Harry Potter et l'Ordre du phénix;Harry Potter et le Prince de sang-mêlé;Harry Potter et les Reliques de la Mort
-Hunger Games|collins|Hunger Games=The Hunger Games;L'Embrasement;La Révolte
+Hunger Games+|collins|Hunger Games=The Hunger Games;L'Embrasement;La Révolte
 Les Fourmis|werber|Les Fourmis;Le Jour des fourmis;La Révolution des fourmis
-Le Vieil Homme et la guerre|scalzi|Le Vieil Homme et la guerre;Les Brigades fantômes;La Dernière Colonie
+Le Vieil Homme et la guerre+|scalzi|Le Vieil Homme et la guerre;Les Brigades fantômes;La Dernière Colonie
 La Trilogie martienne|robinson|Mars la rouge;Mars la verte;Mars la bleue
 Les Livres de la Terre fracturée|jemisin|La Cinquième Saison;La Porte de cristal;Les Cieux pétrifiés
-Dans la toile du temps|tchaikovsky|Dans la toile du temps;Dans les profondeurs du temps
+Dans la toile du temps+|tchaikovsky|Dans la toile du temps;Dans les profondeurs du temps
 Takeshi Kovacs|morgan|Carbone modifié;Anges déchus;Furies déchaînées
 Métro|glukhovsky|Métro 2033;Métro 2034;Métro 2035
-Fils-des-brumes|sanderson|L'Empire ultime;Le Puits de l'ascension;Le Héros des siècles
+Fils-des-brumes+|sanderson|L'Empire ultime;Le Puits de l'ascension;Le Héros des siècles
 Le Cimetière des livres oubliés|zafon|L'Ombre du vent;Le Jeu de l'ange;Le Prisonnier du ciel;Le Labyrinthe des esprits
 Les Enfants du désastre|lemaitre|Au revoir là-haut;Couleurs de l'incendie;Miroir de nos peines
 Le Siècle|follett|La Chute des géants;L'Hiver du monde;Aux portes de l'éternité
@@ -47,10 +47,11 @@ Jurassic Park|crichton|Jurassic Park;Le Monde perdu
 Player One|cline|Player One=Ready Player One;Player Two=Ready Player Two
 Spin|wilson|Spin;Axis;Vortex
 Les Trois Mousquetaires|dumas|Les Trois Mousquetaires;Vingt ans après;Le Vicomte de Bragelonne`;
+const TABLE = new Map(); // cycle -> { cy, who noms d'auteur, t [titres], by [auteur ou rien], plus }
 const BY = new Map(); // nom d'auteur -> [{ k titre cherché, cy, cn, t titre au propre ou null }]
 for (const l of RAW.split('\n')) {
-  const [cy, who, tomes] = l.split('|');
-  tomes.split(';').forEach((x, i) => { const [t, ...alt] = x.split(/(?=[~=])/); for (const [n, clean] of [[t, t], ...alt.map(a => [a.slice(1), a[0] === '~' ? t : null])]) for (const w of who.split(',')) BY.set(w, [...(BY.get(w) || []), { k: norm(n), cy, cn: i + 1, t: clean }]); });
+  const [cyp, who, tomes] = l.split('|'), cy = cyp.replace(/\+$/, ''), c = { cy, who: who.split(','), t: [], by: [], plus: cyp !== cy }; TABLE.set(cy, c);
+  tomes.split(';').forEach((x, i) => { const [y, by] = x.split('@'), [t, ...alt] = y.split(/(?=[~=])/); c.t.push(t); c.by.push(by); for (const [n, clean] of [[t, t], ...alt.map(a => [a.slice(1), a[0] === '~' ? t : null])]) for (const w of who.split(',')) BY.set(w, [...(BY.get(w) || []), { k: norm(n), cy, cn: i + 1, t: clean }]); });
 }
 const N = '(\\d{1,3}(?:[.,]5)?|[IVX]+)', VOL = '(?:tome|volume|vol\\.?|livre|t\\.?|#|n°)', num = s => /^\d/.test(s) ? +s.replace(',', '.') : [...s.toUpperCase()].reduce((n, c, i, l) => { const v = { I: 1, V: 5, X: 10 }; return n + (v[l[i + 1]] > v[c] ? -v[c] : v[c]); }, 0);
 const SAID = new RegExp(`(?:^|[\\s,(–—:-])${VOL}\\s*${N}(?![\\p{L}\\d])`, 'iu'), IN = new RegExp(`^([^(]+?)\\s*\\(([^()]+?)[\\s,–—:-]+${VOL}\\s*${N}\\)$`, 'iu'), OUT = new RegExp(`^(.+?)[\\s,(–—:-]+${VOL}\\s*${N}\\)?(?:\\s*[:–—.,-]\\s*(.+))?$`, 'iu');
@@ -83,3 +84,21 @@ export function classe(b, books) {
   if (s.t && !books.some(x => x !== b && x.id !== b.id && norm(x.t) === norm(s.t) && norm(x.a) === norm(b.a))) { b.t0 = b.t; b.t = s.t; }
   b.cz = 1; return true;
 }
+const memo = new Map(), dit = b => { const k = b.t + '|' + b.a; if (!memo.has(k)) memo.set(k, saga(b)); return memo.get(k); };
+/** Les cycles commencés (un livre au moins lu, en cours ou dans la PAL), de A à Z, avec leurs tomes dans l'ordre : { n, b } pour un livre rangé, envies comprises, { n, m } pour un tome qui manque. `m` n'a pas de titre quand le cycle n'est pas dans la liste et qu'il y a juste un trou dans les numéros. */
+export function series(books) {
+  const G = new Map(), at = new Map(), chez = b => b.st !== 'wish';
+  for (const b of books) { if (b.cy) { const k = norm(b.cy); G.set(k, [...(G.get(k) || []), b]); } const s = dit(b); if (s && TABLE.has(s.cy)) { const k = s.cy + '|' + s.cn; at.set(k, [...(at.get(k) || []), b]); } }
+  return [...G.values()].filter(g => g.some(chez)).map(g => {
+    const cy = g[0].cy, sien = (c, b) => c.who.some(w => norm(b.a).split(' ').includes(w)), T = [...TABLE.values()].find(c => g.some(b => sien(c, b) && (norm(c.cy) === norm(b.cy) || dit(b)?.cy === c.cy))), l = [], mis = new Set(), put = (b, n) => { if (mis.has(b)) return; mis.add(b); l.push({ n: b.cy && norm(b.cy) === norm(cy) ? b.cn ?? n : n, b }); };
+    if (T) {
+      const nom = who => g.find(b => norm(b.a).split(' ').includes(who))?.a;
+      T.t.forEach((t, i) => { const n = i + 1, own = [...(at.get(T.cy + '|' + n) || []), ...g.filter(b => b.cn === n && dit(b)?.cy !== T.cy)]; own.forEach(b => put(b, n)); if (!own.length) l.push({ n, m: { t, a: T.by[i] || nom(T.who[0]) || g[0].a, cy, cn: n } }); });
+    }
+    g.forEach(b => put(b, b.cn)); const top = Math.max(0, ...g.map(b => b.cn || 0)); if (!T && top < 60) for (let n = 1; n < top; n++) if (!g.some(b => b.cn === n)) l.push({ n, m: { a: g[0].a, cy, cn: n } });
+    const has = new Set(l.filter(x => x.b && chez(x.b)).map(x => x.n ?? x.b)).size;
+    return { cy, l: l.sort((x, y) => (x.n ?? Infinity) - (y.n ?? Infinity) || 0), has, all: T && !T.plus ? Math.max(T.t.length, new Set(l.map(x => x.n ?? x.b)).size) : 0 };
+  }).sort((x, y) => x.cy.localeCompare(y.cy, 'fr', { sensitivity: 'base', numeric: true }));
+}
+/** Parmi des résultats de recherche, celui qui est bien ce tome, en français et avec une couverture */
+export const leTome = (l, m) => l.find(r => r.cover && (!r.lg || r.lg === 'fr') && (s => s && s.cn === m.cn && dit(m) && s.cy === dit(m).cy)(saga({ t: r.tn || r.t, a: r.a })));

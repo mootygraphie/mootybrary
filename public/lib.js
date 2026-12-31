@@ -215,8 +215,10 @@ export function parts(b) {
 /** De A à Z : un cycle se range à son nom, ses tomes ensemble et dans l'ordre (`cy` nom du cycle, `cn` numéro ; sans numéro, à la fin). `k` prépare les noms avant de les comparer. */
 const FR = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 export const az = (x, y, k = s => s) => FR.compare(k(x.cy || x.t), k(y.cy || y.t)) || (x.cn ?? Infinity) - (y.cn ?? Infinity) || FR.compare(k(x.t), k(y.t));
-/** « Dune, n° 2 » ; vide si le livre n'est pas dans un cycle */
-export const cycle = b => b.cy ? b.cy + (b.cn == null ? '' : `, n° ${String(b.cn).replace('.', ',')}`) : '';
+/** Numéro d'un tome sur deux chiffres : 03, 12, 02,5 */
+export const deux = n => String(n).replace('.', ',').replace(/^\d(?!\d)/, '0$&');
+/** « Dune - 02 » ; vide si le livre n'est pas dans un cycle */
+export const cycle = b => b.cy ? b.cy + (b.cn == null ? '' : ` - ${deux(b.cn)}`) : '';
 /** Liste d'envies filtrée par niveaux (`on`, vide : tout) et triée. `d` : jour d'ajout ; une vieille copie publique n'en a pas, l'ordre de la liste, du plus récent au plus ancien, le remplace. */
 export function wishes(items, { on = [], k = 'prio', asc = false } = {}) {
   const t = (x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base', numeric: true }), nom = b => { const { f, l } = parts(b); return l + ' ' + f; }, l = items.map((b, i) => ({ b, i, p: b.prio || 1 })).filter(x => !on.length || on.includes(x.p)), dated = l.every(x => x.b.d);

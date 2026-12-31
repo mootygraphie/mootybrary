@@ -324,7 +324,7 @@ test('de A à Z : un cycle se range à son nom, ses tomes dans l\'ordre des num�
   const want = 'Cristal|Prélude|Dune|Nouvelle|Le Messie de Dune|Hors-série|Ébène|Fondation|Seconde Fondation|Terre et Fondation|Zoo';
   assert.equal([...L].sort((x, y) => az(x, y)).map(b => b.t).join('|'), want);
   assert.equal(wishes(L.map(b => ({ ...b, a })), { k: 'titre', asc: true }).map(b => b.t).join('|'), want);
-  assert.equal(cycle(L[0]), 'Dune, n° 2'); assert.equal(cycle(L[7]), 'Dune, n° 0'); assert.equal(cycle(L[8]), 'Dune, n° 1,5'); assert.equal(cycle(L[5]), 'Dune'); assert.equal(cycle(L[2]), '');
+  assert.equal(cycle(L[0]), 'Dune - 02'); assert.equal(cycle(L[7]), 'Dune - 00'); assert.equal(cycle(L[8]), 'Dune - 01,5'); assert.equal(cycle(L[5]), 'Dune'); assert.equal(cycle(L[2]), '');
 });
 import { saga, classe } from '../public/cycles.js';
 test('cycles connus : reconnaît les titres d\'éditeur, et se tait dans le doute', () => {
@@ -356,4 +356,13 @@ test('phrase d\'ouverture : une initiale ou une abréviation ne coupe pas la phr
   assert.equal(un('Le train est parti dans la nuit avec les soldats. R. Sammy est resté sur le quai.'), 'Le train est parti dans la nuit avec les soldats.');
   assert.ok(cutShort('Il se rendit compte que R.')); assert.ok(!cutShort(R)); assert.ok(!cutShort('Il habite à Paris.')); assert.ok(!cutShort('')); assert.ok(!cutShort(null));
   const q = 'Le robot R. Sammy regarde la ville. ' + 'Les gens passent dans la rue sans le voir. '.repeat(5); assert.ok(excerpt(q).startsWith('Le robot R. Sammy regarde la ville. Les gens')); assert.doesNotMatch(excerpt(q), /\u2024/);
+});
+import { series, leTome } from '../public/cycles.js';
+test('cycles commencés : tomes chez moi, tomes qui manquent', () => {
+  const A = 'Isaac Asimov', B = (t, a, st, o) => ({ id: t, t, a, st, ...o }), l = [B('Les Robots', A, 'lu', { cy: 'Robots', cn: 1 }), B('Les Cavernes d\'acier', A, 'pal', { cy: 'Robots', cn: 3 }), B('Face aux feux du soleil', A, 'wish', { cy: 'Robots', cn: 4 }), B('Seconde Fondation', A, 'lu', { cy: 'Trantor', cn: 8 }), B('Fondation', A, 'lu', { cz: -1 }), B('Truc', 'X Y', 'lu', { cy: 'Machin', cn: 3 }), B('Machin zéro', 'X Y', 'lu', { cy: 'Machin', cn: 0 }), B('Dune', 'Frank Herbert', 'wish', { cy: 'Dune', cn: 1 }), B('Millénium : Les Hommes qui n\'aimaient pas les femmes', 'Stieg Larsson', 'lu', { cy: 'Millénium', cn: 1 })];
+  const S = series(l), v = cy => S.find(s => s.cy === cy), m = cy => v(cy).l.map(x => (x.b ? x.b.st : '-') + x.n).join(' ');
+  assert.deepEqual(S.map(s => s.cy), ['Machin', 'Millénium', 'Robots', 'Trantor']);
+  assert.equal(m('Robots'), 'lu1 -2 pal3 wish4 -5 -6'); assert.deepEqual([v('Robots').has, v('Robots').all], [2, 6]); assert.deepEqual(v('Robots').l[1].m, { t: 'Un défilé de robots', a: A, cy: 'Robots', cn: 2 });
+  assert.equal(m('Trantor'), 'lu1 -2 -4 -5 -6 -7 lu8'); assert.equal(m('Machin'), 'lu0 -1 -2 lu3'); assert.equal(v('Machin').all, 0); assert.equal(v('Millénium').all, 0); assert.equal(v('Millénium').l[3].m.a, 'David Lagercrantz'); assert.equal(v('Millénium').l[1].m.a, 'Stieg Larsson');
+  const t = { t: 'Seconde Fondation', a: A, cy: 'Fondation', cn: 3 }, r = (tn, o) => ({ tn, t: 'Fondation', a: A, cover: 'c', ...o }), bon = r('Fondation - Tome 3 : Seconde Fondation'); assert.equal(leTome([r('Fondation'), r('Fondation, l\'intégrale'), r('Seconde Fondation', { lg: 'en' }), r('Seconde Fondation', { cover: null }), bon], t), bon);
 });
