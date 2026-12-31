@@ -119,7 +119,7 @@ test('auteurs : une seule fiche par personne', async () => {
   assert.deepEqual(one(['Cixin Liu', 'Liu Cixin']), ['Liu Cixin']); assert.deepEqual(one(['Freida McFadden', 'Freida Mc Fadden', 'McFadden, Freida']).length, 1); assert.deepEqual(one(['Stanisław Lem', 'Stanislas Lem']), ['Stanislas Lem']); assert.deepEqual(one(['JK Rowling', 'Joanne K. Rowling', 'J.K. Rowling']), ['J. K. Rowling']);
   for (const [l, n] of [[['Frank Herbert', 'Brian Herbert'], 2], [['François Martin', 'Françoise Martin'], 2], [['Alexandre Dumas', 'Alexandre Dumas fils'], 2], [['Stephen King', 'Owen King'], 2], [['Homère', 'Homère, Victor Bérard'], 1], [['Emily Brontë', 'Charlotte Brontë', 'Anne Brontë'], 3], [['Margaret Weis, Tracy Hickman', 'Margaret Weis'], 1], [['Auteur inconnu', 'Colette', 'Philippe Colette'], 2 + 0]]) assert.ok(one(l).length === n || l.includes('Colette'), l.join(' / ') + ' → ' + one(l));
   assert.equal(one(['Homère', 'Homère, Victor Bérard'])[0], 'Homère');
-  const G = await import('../public/game.js'), B = ['H. P. Lovecraft', 'Howard P. Lovecraft', 'LOVECRAFT, Howard Phillips'].map((a, i) => ({ id: 'l' + i, t: 'T' + i, a, st: 'lu', date: '2026-01-0' + (i + 1) })); gather(B.map(b => b.a), C);
+  const G = await import('../public/game.js'), { same } = await import('../public/lib.js'), B = ['H. P. Lovecraft', 'Howard P. Lovecraft', 'LOVECRAFT, Howard Phillips'].map((a, i) => ({ id: 'l' + i, t: 'T' + i, a, st: 'lu', date: '2026-01-0' + (i + 1) })); gather(B.map(b => b.a), C);
   assert.ok(G.trophies(B, {}).find(t => t.n === 'Fidèle').ok); assert.equal(G.country('Howard P. Lovecraft', { 'howard phillips lovecraft': 'États-Unis' }), G.country('H. P. Lovecraft', { 'h p lovecraft': 'États-Unis' })); assert.equal(L.stats(B, '', '2026-02-01').authors.length, 1);
   assert.ok(L.same({ t: 'Dagon', a: 'H. P. Lovecraft' }, { t: 'Dagon', a: 'Howard P. Lovecraft' }));
 });
@@ -325,4 +325,25 @@ test('de A à Z : un cycle se range à son nom, ses tomes dans l\'ordre des num�
   assert.equal([...L].sort((x, y) => az(x, y)).map(b => b.t).join('|'), want);
   assert.equal(wishes(L.map(b => ({ ...b, a })), { k: 'titre', asc: true }).map(b => b.t).join('|'), want);
   assert.equal(cycle(L[0]), 'Dune, n° 2'); assert.equal(cycle(L[7]), 'Dune, n° 0'); assert.equal(cycle(L[8]), 'Dune, n° 1,5'); assert.equal(cycle(L[5]), 'Dune'); assert.equal(cycle(L[2]), '');
+});
+import { saga, classe } from '../public/cycles.js';
+test('cycles connus : reconnaît les titres d\'éditeur, et se tait dans le doute', () => {
+  const s = (t, a) => { const r = saga({ t, a }); return r && [r.cy, r.cn, r.t || '='].join('|'); }, A = 'Isaac Asimov', H = 'Frank Herbert', C = 'Blake Crouch', W = 'Hugh Howey';
+  for (const [t, a, want] of [
+    ['Le cycle des robots (Tome 3) - Les cavernes d\'acier', A, 'Robots|3|Les Cavernes d\'acier'], ['Les Robots', A, 'Robots|1|='], ['I, Robot', A, 'Robots|1|='], ['Les Robots de l\'aube (Cycle des robots, #5)', A, 'Robots|5|Les Robots de l\'aube'], ['Les robots et l\'empire', A, 'Robots|6|Les Robots et l\'Empire'],
+    ['Le Cycle de Fondation, II : Fondation et Empire', A, 'Fondation|2|Fondation et Empire'], ['Fondation et Empire (Fondation 2)', A, 'Fondation|2|Fondation et Empire'], ['Fondation', A, 'Fondation|1|='], ['Fondation - Tome 1 : Fondation', A, 'Fondation|1|Fondation'], ['Fondation, tome 2', A, 'Fondation|2|='], ['Fondation - Tome 3 : Fondation', A, 'Fondation|1|Fondation'], ['Seconde Fondation: Le cycle de Fondation, tome 3', A, 'Fondation|3|Seconde Fondation'], ['Prélude à Fondation', A, 'Fondation|6|='],
+    ['Tyrann', A, 'Empire|1|='], ['L\'Empire, tome 2 : Les courants de l\'espace', A, 'Empire|2|Les Courants de l\'espace'], ['Cailloux dans le ciel', A, 'Empire|3|='],
+    ['Dune', H, 'Dune|1|='], ['Dune : Le Messie de Dune', H, 'Dune|2|Le Messie de Dune'], ['Dune - Tome 4 : L\'empereur-dieu de Dune', H, 'Dune|4|L\'Empereur-Dieu de Dune'], ['La Maison des Mères', H, 'Dune|6|La Maison des mères'], ['Dune : La Maison des Atréides', 'Brian Herbert, Kevin J. Anderson', null], ['Dune, l\'intégrale', H, null], ['Dune', 'Un Autre', null],
+    ['Silo', W, 'Silo|1|='], ['Silo : Origines', W, 'Silo|2|Silo Origines'], ['Silo - Tome 3 - Générations', W, 'Silo|3|Silo Générations'], ['Silo Générations', W, 'Silo|3|='], ['Silo, la trilogie', W, null],
+    ['Wayward Pines, T1 : Révélation', C, 'Wayward Pines|1|Révélation'], ['Rébellion : Wayward Pines, T2', C, 'Wayward Pines|2|Rébellion'], ['Destruction: Wayward Pines, T3', C, 'Wayward Pines|3|Destruction'], ['Wayward Pines', C, 'Wayward Pines|1|='], ['Révélation: Wayward Pines - épisode 1', C, 'Wayward Pines|1|Révélation'], ['Dark Matter', C, null],
+    ['2001 : L\'Odyssée de l\'espace', 'Arthur C. Clarke', 'Les Odyssées de l\'espace|1|='], ['La Vie, l\'Univers et le Reste', 'Douglas Adams', 'Le Guide du voyageur galactique|3|='], ['Hypérion, tome 2', 'Dan Simmons', 'Hypérion|2|='], ['Hypérion : Les Cantos d\'Hypérion', 'Dan Simmons', 'Hypérion|1|Hypérion'], ['Neuromancien, tome 2', 'William Gibson', null], ['Hunger Games : L\'Embrasement', 'Suzanne Collins', 'Hunger Games|2|L\'Embrasement'], ['La Tour sombre, tome 2 : Les trois cartes', 'Stephen King', 'La Tour sombre|2|Les Trois Cartes'], ['22/11/63', 'Stephen King', null], ['Le Monde perdu', 'Arthur Conan Doyle', null],
+    ['La Saga machin, tome 4 : Le Bidule', 'X Y', 'La Saga machin|4|Le Bidule'], ['Le Bidule (Machin, tome 4)', 'X Y', 'Machin|4|Le Bidule'], ['One Piece - Tome 12', 'E. Oda', 'One Piece|12|='], ['Zoo City', 'X Y', null], ['Un livre 3 étoiles', 'X Y', null], ['Le Comte de Monte-Cristo : Tome II', 'A. D.', 'Le Comte de Monte-Cristo|2|=']
+  ]) assert.equal(s(t, a), want, t);
+});
+test('ranger dans les cycles : rien de saisi à la main ne bouge, l\'ancien titre reste connu', async () => {
+  const G = await import('../public/game.js'), { same } = await import('../public/lib.js'), B = (id, t, o) => ({ id, t, a: 'Isaac Asimov', ...o }), l = [B('1', 'Le cycle des robots (Tome 3) - Les cavernes d\'acier'), B('2', 'Les Robots', { cy: 'Cycle des robots', cn: 9 }), B('3', 'Fondation et Empire', { cz: -1 }), B('4', 'Fondation - tome 1'), B('5', 'Fondation')], rel = l.map(b => G.crafted(b)), quiz = l.map(b => G.written(b));
+  for (const b of l) classe(b, l);
+  assert.deepEqual([l[0].cy, l[0].cn, l[0].t], ['Cycle des robots', 3, 'Les Cavernes d\'acier']); assert.deepEqual([l[1].cy, l[1].cn], ['Cycle des robots', 9]); assert.equal(l[2].cy, undefined); assert.equal(l[3].t, 'Fondation - tome 1'); assert.equal(l[3].cn, 1);
+  assert.ok(same(l[0], B('x', 'Le cycle des robots (Tome 3) - Les cavernes d\'acier'))); assert.ok(!l.some(b => classe(b, l)));
+  l.forEach((b, i) => { assert.equal(G.crafted(b), rel[i]); assert.equal(G.written(b), quiz[i]); });
 });

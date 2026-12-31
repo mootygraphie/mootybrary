@@ -193,7 +193,9 @@ const core = (t, a) => parts(t).filter(p => !DULL.test(p) && !/^(tome|livre|volu
 export const sameStory = (b, t, a) => norm(a).includes(norm(b.a).split(' ').at(-1)) && !!core(b.t, b.a) && core(b.t, b.a) === core(t, a) && !/analyse|resume|fiche de lecture|extrait|coffret/.test(norm(t));
 /** Questions écrites pour ce livre. Un titre d'éditeur (« Cycle : Titre », « Titre (tome 1) ») est reconnu si l'auteur colle ; un autre tome du cycle, non. */
 export const written = b => find(b, QUIZ);
-function find(b, M) {
+// Un titre remis au propre garde le quiz et la relique trouvés sous l'ancien
+const find = (b, M) => b.t0 && seek({ ...b, t: b.t0 }, M) || seek(b, M);
+function seek(b, M) {
   const by = norm(b.a || ''), of = k => M.get(k)?.find(x => x.w.some(w => w && by.includes(w)))?.e, k = norm(b.t), all = M.get(k), P = parts(b.t), i = P.findLastIndex(p => !DULL.test(p));
   // Un long titre n'appartient qu'à un livre : l'auteur mal orthographié ou remplacé par le traducteur ne gêne pas. Toute édition d'« Algernon » a sa souris.
   const solo = k => { const l = M.get(k); return k.split(' ').length > 3 && l?.length === 1 ? l[0].e : null; };

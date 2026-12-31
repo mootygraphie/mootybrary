@@ -480,3 +480,5 @@ summary{min-height:58px;display:flex;align-items:center;gap:10px;cursor:pointer;
 :is(.bi-v,.bi-a,.bi-m) .dg{display:none}:is(.bi-v,.bi-a,.bi-m) .cv:has(~.dg) .fa::before{content:"";position:absolute;z-index:2;inset:auto 0 0;height:44%;background:linear-gradient(#0000,#00000030 35%,#00000080 78%,#00000099)}:root[data-cadre] .bi .cv:has(~.dg) .fa::before{height:30%;opacity:.45}
 /* Accordéon : le livre ouvert sort de sa tranche ; une tranche de la PAL porte aussi le bandeau */
 .bi-a .on{background:none;overflow:visible}.bi-a .on::before{display:none}.bi-a .todo:not(.on)::after{content:"";position:absolute;z-index:2;inset:auto 0 13%;height:20%;background:linear-gradient(90deg,#0003,#fff3 12%,#0000 40% 80%,#0003),var(--p);box-shadow:0 3px 6px -2px #0008}.bi-a .todo .tt{bottom:36%}.bi-a .todo .tt::after{display:none}
+/* cycles rangés tout seuls */
+.cyl .card{display:grid;gap:2px}.cyl .card button{display:grid;grid-template-columns:34px 1fr;align-items:baseline;text-align:left;min-height:44px;padding:9px 0}.cyl small{display:block;color:var(--mut);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
