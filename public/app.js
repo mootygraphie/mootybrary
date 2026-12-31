@@ -501,7 +501,7 @@ function book(id) {
 }
 const drop = (t, k) => `<label class="drop" data-drop="${k}"><strong>${t}</strong><span class="mut">Un fichier .epub, 20 Mo maximum</span><input type="file" id="epub-${k}" data-epub="${k}" accept=".epub,application/epub+zip" class="vh"></label>`;
 function author(a) {
-  const mine = books.filter(b => norm(who(b.a)) === norm(who(a))), left = CATALOG.filter(c => norm(who(c.a)) === norm(who(a)) && !books.some(b => owned(b, c))), c = G.country(a, meta.pays);
+  const az = (x, y) => x.t.localeCompare(y.t, 'fr', { numeric: true }), mine = books.filter(b => norm(who(b.a)) === norm(who(a))).sort(az), left = CATALOG.filter(c => norm(who(c.a)) === norm(who(a)) && !books.some(b => owned(b, c))).sort(az), c = G.country(a, meta.pays);
   if (!mine.length) return;
   show(`<div class="ah" style="${tint(mine[0])}"><h1>${esc(who(a))}</h1><p>${[c, pl(mine.filter(b => b.st === 'lu').length, 'livre lu'), mean(mine) + ' ★'].filter(Boolean).join(' · ')}</p></div><div class="bd stack"><div class="posters d3">${mine.map(b => `<button class="po" data-act="open" data-id="${esc(b.id)}" aria-label="${esc(b.t)}">${cv(b)}${b.st === 'lu' ? stars(b.r) : `<span class="mut">${ST[b.st]}</span>`}</button>`).join('')}</div>${left.length ? `<h2>Pas encore chez toi</h2><div class="posters d3">${left.map(b => `<button class="po" data-act="take" data-id="${esc(b.id)}" data-st="pal" aria-label="Ajouter ${esc(b.t)} à la PAL">${cv(b)}<span class="mut">+ PAL</span></button>`).join('')}</div>` : ''}</div>`, 'full');
 }
