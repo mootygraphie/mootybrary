@@ -69,7 +69,7 @@ export async function fireStore() {
     async getEpub(id) { const q = await F.getDocs(chunks(id)); return q.empty ? null : new Blob(q.docs.map(d => d.data().b.toUint8Array()), { type: 'application/epub+zip' }); },
     async delEpub(id) { for (const d of (await F.getDocs(chunks(id))).docs) await F.deleteDoc(d.ref); },
     // Copie publique : seulement les champs utiles à qui veut offrir un livre.
-    publish: (m, items) => F.setDoc(wl(m.slug), { owner: uid, name: m.name, ids: items.map(b => b.id), items: items.map(b => ({ id: b.id, t: b.t, a: b.a, y: b.y || null, isbn: b.isbn || null, cover: b.cover || null, v: b.v || null, col: b.col || null, cultura: b.cultura || null, prio: b.prio || 1, wn: b.wn || '', nf: b.nf || null, d: b.date || b.added || null })) }),
+    publish: (m, items) => F.setDoc(wl(m.slug), { owner: uid, name: m.name, ids: items.map(b => b.id), items: items.map(b => ({ id: b.id, t: b.t, a: b.a, y: b.y || null, isbn: b.isbn || null, cover: b.cover || null, v: b.v || null, col: b.col || null, cultura: b.cultura || null, prio: b.prio || 1, wn: b.wn || '', nf: b.nf || null, cy: b.cy || null, cn: b.cn ?? null, d: b.date || b.added || null })) }),
     async wishlist(slug) { const d = await F.getDoc(wl(slug)); if (!d.exists()) return null; const q = await F.getDocs(res(slug)); return { ...d.data(), res: Object.fromEntries(q.docs.map(x => [x.id, x.data()])) }; },
     reserve: (slug, id, by) => F.setDoc(F.doc(res(slug), id), { by, at: F.serverTimestamp() }),
     async resetRes(slug) { for (const d of (await F.getDocs(res(slug))).docs) await F.deleteDoc(d.ref); }

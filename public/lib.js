@@ -210,10 +210,15 @@ export function parts(b) {
   const n = lead(b.a), P = String(b.a || '').split(/\s*[,;/&|]\s*|\s+(?:et|and|avec|with)\s+/i).filter(Boolean), [l, f] = b.nf && norm(n).endsWith(norm(b.nf)) ? [b.nf, n.slice(0, n.length - b.nf.length).trim()] : surname(n);
   return { f, l, more: norm(P[0]) === norm(n) ? P.slice(1).join(', ') : '' };
 }
+/** De A à Z : un cycle se range à son nom, ses tomes ensemble et dans l'ordre (`cy` nom du cycle, `cn` numéro ; sans numéro, à la fin). `k` prépare les noms avant de les comparer. */
+const FR = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+export const az = (x, y, k = s => s) => FR.compare(k(x.cy || x.t), k(y.cy || y.t)) || (x.cn ?? Infinity) - (y.cn ?? Infinity) || FR.compare(k(x.t), k(y.t));
+/** « Dune, n° 2 » ; vide si le livre n'est pas dans un cycle */
+export const cycle = b => b.cy ? b.cy + (b.cn == null ? '' : `, n° ${String(b.cn).replace('.', ',')}`) : '';
 /** Liste d'envies filtrée par niveaux (`on`, vide : tout) et triée. `d` : jour d'ajout ; une vieille copie publique n'en a pas, l'ordre de la liste, du plus récent au plus ancien, le remplace. */
 export function wishes(items, { on = [], k = 'prio', asc = false } = {}) {
   const t = (x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base', numeric: true }), nom = b => { const { f, l } = parts(b); return l + ' ' + f; }, l = items.map((b, i) => ({ b, i, p: b.prio || 1 })).filter(x => !on.length || on.includes(x.p)), dated = l.every(x => x.b.d);
-  const by = { prio: (x, y) => x.p - y.p, date: (x, y) => dated && x.b.d.localeCompare(y.b.d) || y.i - x.i, titre: (x, y) => t(x.b.t, y.b.t), auteur: (x, y) => t(nom(x.b), nom(y.b)) || t(x.b.t, y.b.t) }[k];
+  const by = { prio: (x, y) => x.p - y.p, date: (x, y) => dated && x.b.d.localeCompare(y.b.d) || y.i - x.i, titre: (x, y) => az(x.b, y.b), auteur: (x, y) => t(nom(x.b), nom(y.b)) || az(x.b, y.b) }[k];
   return l.sort((x, y) => (asc ? 1 : -1) * by(x, y) || x.i - y.i).map(x => x.b);
 }
 /** Livres à l'affiche : ceux choisis (`ids`, dans l'ordre du choix) encore dans la liste, sinon ceux du plus haut niveau présent, les plus récents d'abord ; `max` au plus */
