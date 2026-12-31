@@ -124,7 +124,7 @@ const cyc = (s, i) => tone(+s[i % s.length]), tint = b => cyc('0201', hash(b.id)
 // Google : zoom=3 fait 575 px, zoom=0 est l'original du même visuel. (fife= peut renvoyer une autre édition, on l'évite.)
 const sized = (u, w) => (/fife=/.test(u) ? u.replace(/fife=w\d+/, 'fife=w' + w) : u.replace(/&zoom=\d$/, w > 600 ? '&zoom=0' : '&zoom=3')).replace(/\/\d+x\d+bb\.jpg$/, `/${w}x${w * 2}bb.jpg`);
 /** Livre de trois quarts : la face, puis le bandeau s'il est dans la PAL. La tranche et l'ombre sont en CSS. */
-const book3 = (face, st = '', pal) => `<span class="cv" style="${st}"><span class="bk"><span class="fa">${face}</span>${pal ? '<span class="bn">À lire</span><span class="bs"></span>' : ''}</span></span>`;
+const book3 = (face, st = '', pal) => `<span class="cv" style="${st}"><span class="livre3"><span class="fa">${face}</span>${pal ? '<span class="bn">À lire</span><span class="bs"></span>' : ''}</span></span>`;
 const cv = (b, w, cad = '') => { const u = src(b, typeof w === 'string' ? 1600 : 600), r = G.relic(b); return book3(`<span class="art"><b>${esc(b.t)}</b><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg><i>${esc(b.a)}</i></span>${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : ''}${cad}`, `--c:${col(b)};--t:${ink(b)}`, b.st === 'pal' && (w || !inPal())); }; // sur la page PAL, tout est à lire : pas de bandeau, sauf sur la fiche
 // Google renvoie une image grise de taille fixe quand il n'a pas la couverture : on garde alors la couverture dessinée.
 const blank = i => ['128x170', '300x391', '575x750'].includes(i.naturalWidth + 'x' + i.naturalHeight);
