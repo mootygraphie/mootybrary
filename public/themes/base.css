@@ -37,8 +37,7 @@
 
 /* Étagères, reliures dorées quand un livre n'a pas de photo */
 & .pla::after{border-radius:2px;background:linear-gradient(#ffffff66,#0000 22%),linear-gradient(var(--t2),var(--t3));box-shadow:0 10px 12px -6px var(--sh)}& .floor{border-radius:3px;background:linear-gradient(#ffffff66,#0000 22%),linear-gradient(var(--t2),var(--t3));box-shadow:0 12px 16px -8px var(--sh)}& .ly{border-radius:4px}
-& .cv:not(:has(>img)){--t:var(--foil)!important}& .cv:not(:has(>img))>.art{padding:12% 10% 10% 15%;text-align:center;background:linear-gradient(90deg,#0005,#fff2 3%,#0000 6%,#0004 8.5%,#fff2 10%,#0000 13%),linear-gradient(155deg,#ffffff30,#0000 42%,#00000052)}& .cv:not(:has(>img))>.art::before{content:"";position:absolute;inset:4% 5% 4% 10%;border:1px solid color-mix(in srgb,var(--foil) 70%,#0000);border-radius:2px}& .art b{font-weight:400;line-height:1.08}
-& .todo .cv:not(:has(>img)){--t:var(--palt)!important}
+& .fa:not(:has(>img)){--t:var(--foil)!important}& .fa:not(:has(>img))>.art{padding:12% 10% 10% 15%;text-align:center;background:linear-gradient(90deg,#0005,#fff2 3%,#0000 6%,#0004 8.5%,#fff2 10%,#0000 13%),linear-gradient(155deg,#ffffff30,#0000 42%,#00000052)}& .fa:not(:has(>img))>.art::before{content:"";position:absolute;inset:4% 5% 4% 10%;border:1px solid color-mix(in srgb,var(--foil) 70%,#0000);border-radius:2px}& .art b{font-weight:400;line-height:1.08}
 & .bi-j section::before{background:color-mix(in oklab,var(--p),var(--ta) 35%)}& .cols i{background:linear-gradient(var(--t2),var(--t3));border-radius:2px 2px 0 0}& .cols [aria-pressed=true] i{background:var(--foin)}& .hb i{border-radius:2px;background:linear-gradient(90deg,var(--ta),var(--p)) 0/var(--w) 100% no-repeat,var(--line);background-size:var(--w) 100%,auto}
 & .switch [aria-pressed=true]:not(.sq)::after{border-radius:0;background:var(--or)}
 
@@ -57,7 +56,7 @@
 & .rac i{color:var(--t3);background:linear-gradient(150deg,#fff,color-mix(in oklab,var(--ta),#fff 74%));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--or) 60%,#0000)}& .rac .ok i{background:var(--foin)}
 & .bain i::before{background:color-mix(in oklab,var(--c) 40%,var(--t3))}
 & .amb::after{background:linear-gradient(color-mix(in srgb,var(--t4) 85%,#0000),color-mix(in srgb,var(--t4) 35%,#0000) 26%,color-mix(in srgb,var(--t4) 50%,#0000) 46%,color-mix(in srgb,var(--t4) 88%,#0000) 62%,var(--t4))}& #affc .niv{color:var(--foil)}& #affc .btn:not(.alt){background:var(--foin);color:var(--t4)}& .env .nows::after{height:calc(var(--eh) + 9px)}& .act[style*="k3"]::after{background:color-mix(in srgb,var(--t4) 45%,#0000)}
-& :is(.wl .cv,.aff .rail .cv,.rail .cv,.cvb .cv,.gri button>i,.cap i){box-shadow:0 16px 22px -12px var(--t4)}& .wl article{box-shadow:0 0 0 1px color-mix(in srgb,var(--or) 45%,#0000),0 16px 22px -18px var(--t4)}
+& :is(.gri button>i,.cap i){box-shadow:0 16px 22px -12px var(--t4)}& .wl article{box-shadow:0 0 0 1px color-mix(in srgb,var(--or) 45%,#0000),0 16px 22px -18px var(--t4)}
 & .colls button{background:var(--card)}& .cards3 i{background:linear-gradient(135deg,var(--ta),var(--t4));border-color:var(--p)}& .cards3 i:empty::before{border-color:color-mix(in srgb,var(--p) 55%,#0000);background:var(--ico) 50% 50%/74px no-repeat}& .cards3 i:empty{overflow:hidden}
 & .pack .paper{color:var(--ink);background:linear-gradient(90deg,#0000 calc(50% - 5px),var(--or) 0 calc(50% + 5px),#0000 0),linear-gradient(#0000 calc(24% - 5px),var(--or) 0 calc(24% + 5px),#0000 0),var(--card)}& .paper em{background:var(--card)}
 & .story{background:linear-gradient(color-mix(in srgb,var(--c) 70%,#0000),color-mix(in srgb,var(--c) 88%,#0000) 60%,var(--c)),var(--sc) 50% 0/auto 900px no-repeat,var(--c)}

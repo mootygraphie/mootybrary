@@ -11,6 +11,6 @@
 --fx:4;--fy:66;--rd:0px;--rb:0px;--rm:0px;--rz:46%;
 & :is(h1,.brand,.now>strong,.dtx,.lvl h2,.act b,.tir button>b,.art b){text-transform:uppercase;letter-spacing:.05em}& .brand{letter-spacing:.13em}& .art b{letter-spacing:.02em}
 & :is(.daily,.act){clip-path:polygon(0 0,100% 0,100% calc(100% - 17px),calc(100% - 17px) 100%,0 100%);--o3:none}& :is(.btn,.dgo){clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}
-&.plie #tools{--eh:12px}& #tools .stl{border-radius:0}& .cv{border-radius:1px}
+&.plie #tools{--eh:12px}& #tools .stl{border-radius:0}& .fa{border-radius:1px}
 & .pla::after,& .floor{height:4px;border-radius:0;background:linear-gradient(90deg,var(--t3),var(--ta))}}
 :root[data-g=thriller] #boot .wm{text-transform:uppercase;letter-spacing:.14em;font-size:36px}

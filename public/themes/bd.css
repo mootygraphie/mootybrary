@@ -14,7 +14,7 @@
 & :is(.daily,.act)::after{display:none}& .daily{background:radial-gradient(color-mix(in srgb,var(--t3) 80%,#0000) 2.2px,#0000 2.7px) 0 0/10px 10px,var(--ta)}& .dtx{color:var(--tz)}
 & :is(.btn,.dgo,.chip[aria-pressed=true],.seg4 [aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--nk),3px 3px 0 var(--nk)}& .btn:not(.alt){background:var(--ta)}& .dgo,& .dark .btn:not(.alt){background:var(--tz);color:var(--nk)}& .chip:not([aria-pressed=true]),& .seg4,& .part{box-shadow:inset 0 0 0 2px var(--nk)}
 & .bar{height:9px!important;border-radius:0!important;box-shadow:0 0 0 2px var(--nk)}& .bar i{border-radius:0!important}
-& .cv:not(:has(>img))>.art::before{display:none}& .pla::after,& .floor{height:6px;border-radius:0;background:var(--nk);box-shadow:none}& .step{box-shadow:inset 0 0 0 2px var(--nk)}
+& .fa:not(:has(>img))>.art::before{display:none}& .pla::after,& .floor{height:6px;border-radius:0;background:var(--nk);box-shadow:none}& .step{box-shadow:inset 0 0 0 2px var(--nk)}
 & .rel:not(.t0){filter:drop-shadow(1.2px 1.2px 0 var(--nk)) drop-shadow(-1.2px -1.2px 0 var(--nk))}& #tools .stl,&.bouge #tools:not(#gate) .stl:not([aria-current]){background:#fff;color:var(--nk);border:2px solid var(--nk)}& #tools .stl[aria-current]{background:var(--p)}}
 @media(max-width:759px),(max-height:499px){:root:root:root:root[data-g=bd]{
 & #nav a{color:var(--nk)}& #nav{background:#fff;box-shadow:inset 0 0 0 2px var(--nk),4px 4px 0 var(--nk)}&[data-theme] #nav a[aria-current]{color:var(--nk);background:var(--tz)}& #nav a[aria-current] span{box-shadow:none}& #nav button{filter:drop-shadow(1.4px 1.4px 0 var(--nk)) drop-shadow(-1.4px -1.4px 0 var(--nk))}
