@@ -374,3 +374,16 @@ test('un cycle écrit de plusieurs façons ne fait qu\'une rangée ; « Nous les
   assert.deepEqual([saga({ t: 'Nous les robots', a: A }).cn, saga({ t: 'The Complete Robot', a: A }).cn, saga({ t: 'I, Robot', a: A }).cn], [7, 7, 1]);
   assert.deepEqual(saga({ t: 'Hunger Games - Lever de soleil sur la moisson', a: 'Suzanne Collins' }), { cy: 'Hunger Games', cn: 5, t: 'Lever de soleil sur la moisson' }); assert.equal(saga({ t: 'Le Fou et l\'Assassin, tome 5 : Sur les rives de l\'art', a: 'Robin Hobb' }).cn, 5);
 });
+
+test('suggestions : titres d\'origine, mentions collées, fautes de frappe, auteur écrit autrement', async () => {
+  const { POOL } = await import('../public/pool.js'), { owned } = await import('../public/lib.js'), all = [...CATALOG, ...POOL], has = (t, a, c) => owned({ t, a }, all.find(x => x.t === c));
+  for (const [t, a, c] of [['Starship Troopers', 'Robert A. Heinlein', 'Étoiles, garde-à-vous !'], ['Dix petits nègres', 'Agatha Christie', 'Ils étaient dix'], ['Pique-nique au bord du chemin', 'Arkadi et Boris Strougatski', 'Stalker'], ['Ubik édition poche', 'Philip K. Dick', 'Ubik'], ['L\'Éveil du Léviathan The Expanse 1', 'James S. A. Corey', 'L\'Éveil du Léviathan'], ['Le Meilleur des mondes - Retour au meilleur des mondes', 'Aldous Huxley', 'Le Meilleur des mondes'], ['Station Elevan', 'Emily St. John Mandel', 'Station Eleven'], ['Main gauche de la nuit', 'Ursula Le Guin', 'La Main gauche de la nuit'], ['Des fleurs pour Algernon', 'J\'ai lu', 'Des fleurs pour Algernon'], ['Ready Player One', 'Ernest Cline', 'Player One']]) assert.ok(has(t, a, c), t);
+  for (const [t, a, c] of [['Fondation et Empire', 'Isaac Asimov', 'Fondation'], ['L\'Empereur-Dieu de Dune', 'Frank Herbert', 'Dune'], ['Endymion', 'Dan Simmons', 'Hypérion'], ['La Peste', 'Autre Nom', 'La Peste']]) assert.ok(!has(t, a, c), t);
+  for (const st of ['lu', 'cours', 'pal', 'wish']) { const r = recommend([{ id: 'n', t: 'Spin', a: 'Robert Charles Wilson', st: 'lu', r: 5, g: ['sf'] }, { id: 'x', t: 'Ubik - Poche', a: 'Dick, Philip K.', st, g: [] }, { id: 'y', t: 'Des fleurs pour Algernon', a: 'J\'ai lu', st, g: [] }], all).map(b => b.t); assert.ok(r.length > 50); for (const t of ['Ubik', 'Spin', 'Des fleurs pour Algernon']) assert.ok(!r.includes(t), st + ' ' + t); }
+});
+test('cycles : un tome que j\'ai sous un autre titre n\'est pas dit manquant', async () => {
+  const { series } = await import('../public/cycles.js'), { owned } = await import('../public/lib.js'), b = (t, o = {}) => ({ id: t, t, a: 'Isaac Asimov', st: 'lu', ...o }), l = x => series(x).find(s => s.cy === 'Fondation').l.filter(x => x.m).map(x => x.m.t);
+  const un = b('Fondation', { cy: 'Fondation', cn: 1 }); assert.ok(l([un]).includes('Seconde Fondation')); assert.ok(l([un]).includes('Fondation et Empire'));
+  for (const st of ['pal', 'wish', 'lu']) assert.ok(!l([un, b('Seconde Fondation édition poche', { st })]).includes('Seconde Fondation'), st);
+  assert.ok(owned({ t: 'Le Sorcier', a: 'Ursula K. Le Guin', cy: 'Terremer', cn: 1 }, { t: 'Terremer', a: 'Ursula K. Le Guin' })); assert.ok(!owned({ t: 'Fondation et Empire', a: 'Isaac Asimov', cy: 'Fondation', cn: 2 }, { t: 'Fondation', a: 'Isaac Asimov' }));
+});

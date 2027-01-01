@@ -1,5 +1,5 @@
 // Les cycles connus : reconnaît un livre à son titre et à son auteur, donne son cycle, son numéro et son titre au propre.
-import { norm, segs } from './lib.js';
+import { norm, segs, owned } from './lib.js';
 // Cycle|nom de l'auteur|tomes dans l'ordre (de parution). « ~ » : autre écriture, remise au propre ; « = » : autre titre du même livre, gardé tel quel ; « @ » : auteur, s'il change en cours de cycle. « + » après le nom : la liste s'arrête avant la fin du cycle. Seulement des ordres sûrs.
 const RAW = `Dune|herbert|Dune;Le Messie de Dune=Dune Messiah;Les Enfants de Dune;L'Empereur-Dieu de Dune;Les Hérétiques de Dune;La Maison des mères
 Robots|asimov|Les Robots~Robots=I, Robot;Un défilé de robots;Les Cavernes d'acier;Face aux feux du soleil;Les Robots de l'aube;Les Robots et l'Empire;Nous les robots=The Complete Robot
@@ -104,7 +104,7 @@ export function series(books) {
     const cy = g[0].cy, sien = (c, b) => c.who.some(w => norm(b.a).split(' ').includes(w)), T = [...TABLE.values()].find(c => g.some(b => sien(c, b) && (racine(c.cy) === racine(b.cy) || dit(b)?.cy === c.cy))), l = [], mis = new Set(), put = (b, n) => { if (mis.has(b)) return; mis.add(b); l.push({ n: b.cy && racine(b.cy) === racine(cy) ? b.cn ?? n : n, b }); };
     if (T) {
       const nom = who => g.find(b => norm(b.a).split(' ').includes(who))?.a;
-      T.t.forEach((t, i) => { const n = i + 1, own = [...(at.get(T.cy + '|' + n) || []), ...g.filter(b => b.cn === n && dit(b)?.cy !== T.cy)]; own.forEach(b => put(b, n)); if (!own.length) l.push({ n, m: { t, a: T.by[i] || nom(T.who[0]) || g[0].a, cy, cn: n } }); });
+      T.t.forEach((t, i) => { const n = i + 1, own = [...(at.get(T.cy + '|' + n) || []), ...g.filter(b => b.cn === n && dit(b)?.cy !== T.cy)]; own.forEach(b => put(b, n)); if (!own.length && !books.some(b => owned(b, { t, a: T.by[i] || T.who[0] }))) l.push({ n, m: { t, a: T.by[i] || nom(T.who[0]) || g[0].a, cy, cn: n } }); });
     }
     g.forEach(b => put(b, b.cn)); const top = Math.max(0, ...g.map(b => b.cn || 0)); if (!T && top < 60) for (let n = 1; n < top; n++) if (!g.some(b => b.cn === n)) l.push({ n, m: { a: g[0].a, cy, cn: n } });
     const has = new Set(l.filter(x => x.b && chez(x.b)).map(x => x.n ?? x.b)).size;
