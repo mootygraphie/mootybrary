@@ -17,6 +17,7 @@ export function demoStore() {
     async open(cb, out) { go = () => inn ? cb(s.books, s.meta) : out(); go(); },
     async login() { inn = '1'; try { localStorage.setItem(IN, '1'); } catch { } go(); }, async logout() { inn = null; try { localStorage.removeItem(IN); } catch { } go(); },
     put(b) { const i = s.books.findIndex(x => x.id === b.id); i < 0 ? s.books.unshift(b) : s.books[i] = b; save(); },
+    putAll(l) { s.books.unshift(...l.filter(b => !s.books.includes(b))); save(); },
     del(id) { s.books = s.books.filter(b => b.id !== id); save(); },
     meta(m) { s.meta = m; save(); },
     guests(cb) { cb(s.acc ??= []); },
@@ -60,7 +61,10 @@ export async function fireStore() {
     // Adresses activées. La base ne les donne qu'au propriétaire : pour tout autre compte, cb n'est jamais appelé.
     async guests(cb) { const c = F.collection(db, 'acces'); try { await F.getDocsFromServer(c); } catch { return; } stop.push(F.onSnapshot(c, q => cb(q.docs.map(d => ({ email: d.id, ...d.data() }))), () => { })); },
     guest: (email, on) => on ? F.setDoc(F.doc(db, 'acces', email), { at: new Date().toISOString().slice(0, 10) }) : F.deleteDoc(F.doc(db, 'acces', email)),
-    put(b) { F.setDoc(at('books', b.id), b).catch(this.onError); }, del(id) { F.deleteDoc(at('books', id)).catch(this.onError); }, meta(m) { F.setDoc(at('meta', 'main'), m).catch(this.onError); },
+    put(b) { F.setDoc(at('books', b.id), b).catch(this.onError); },
+    // Import : par paquets, pour que l'écran ne se redessine pas à chaque livre
+    putAll(l) { for (let i = 0; i < l.length; i += 400) { const w = F.writeBatch(db); l.slice(i, i + 400).forEach(b => w.set(at('books', b.id), b)); w.commit().catch(this.onError); } },
+    del(id) { F.deleteDoc(at('books', id)).catch(this.onError); }, meta(m) { F.setDoc(at('meta', 'main'), m).catch(this.onError); },
     // L'EPUB est découpé en morceaux de 700 Ko : gratuit, sans Cloud Storage ni carte bancaire.
     async putEpub(id, file) {
       await this.delEpub(id); const u = new Uint8Array(await file.arrayBuffer());

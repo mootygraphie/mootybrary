@@ -387,3 +387,20 @@ test('cycles : un tome que j\'ai sous un autre titre n\'est pas dit manquant', a
   for (const st of ['pal', 'wish', 'lu']) assert.ok(!l([un, b('Seconde Fondation édition poche', { st })]).includes('Seconde Fondation'), st);
   assert.ok(owned({ t: 'Le Sorcier', a: 'Ursula K. Le Guin', cy: 'Terremer', cn: 1 }, { t: 'Terremer', a: 'Ursula K. Le Guin' })); assert.ok(!owned({ t: 'Fondation et Empire', a: 'Isaac Asimov', cy: 'Fondation', cn: 2 }, { t: 'Fondation', a: 'Isaac Asimov' }));
 });
+
+test('Babelio : lecture de l\'export, encodage, auteurs remis à l\'endroit', async () => {
+  const { babelio, texte, endroit } = await import('../public/babelio.js'), H = '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"\r\n';
+  const f = H + '"9782266320481";"Dune &amp; l\'épice ""rouge""; suite";"Herbert Frank";"Pocket";"2021-01-07";"2026-09-05 13:42:22";"Lu";"4.5"\r\n"";"Terremer";"Le Guin Ursula K.";"";"0000-00-00";"";"Pense-bête";"0.0"\r\n"1";"Sans fin";"X";"";"";"";"Abandonné";"2,5"\r\n';
+  const l = babelio(texte(new TextEncoder().encode(f))), L = babelio(texte(Uint8Array.from(f, c => c.charCodeAt(0)))); assert.deepEqual(l, L);
+  assert.deepEqual(l[0], { t: 'Dune & l\'épice "rouge"; suite', a: 'Frank Herbert', isbn: '9782266320481', y: 2021, st: 'lu', r: 4.5, le: '2026-09-05' });
+  assert.deepEqual([l[1].a, l[1].st, l[1].r, l[1].y, l[1].isbn], ['Ursula K. Le Guin', 'wish', 0, null, null]); assert.deepEqual([l[2].st, l[2].r], ['', 2.5]);
+  assert.equal(endroit('Liu Cixin'), 'Liu Cixin'); assert.equal(endroit('Voltaire'), 'Voltaire'); assert.equal(endroit('Saint-Exupéry Antoine de'), 'Antoine de Saint-Exupéry');
+  assert.equal(babelio('"a","b"\n1,2', CATALOG)?.length, undefined); assert.equal(babelio(H + '"";"Seul sur Mars";"Weir Andy";"";"";"";"Lu";"0"', CATALOG)[0].a, 'Andy Weir');
+});
+test('Babelio : sans doublon, sans écraser une note, tomes distincts', async () => {
+  const { trier } = await import('../public/babelio.js'), c = (t, a, o) => ({ t, a, isbn: null, st: 'lu', r: 0, ...o }), b = (t, a, o) => ({ id: t, ...c(t, a, o) });
+  const B = [b('Dune', 'Frank Herbert', { r: 3 }), b('Les Cavernes d\'acier', 'Isaac Asimov', { st: 'pal', cy: 'Robots', cn: 3 }), b('Naruto', 'Masashi Kishimoto', { cy: 'Naruto', cn: 1 }), b('Blade Runner', 'Philip K. Dick'), b('Silo', 'Hugh Howey', { isbn: '9782330024307' })];
+  const r = trier([c('Dune', 'Frank Herbert', { r: 5 }), c('Le cycle des robots, tome 2 : Les cavernes d\'acier', 'Isaac Asimov', { r: 4 }), c('Naruto, tome 1', 'Masashi Kishimoto'), c('Naruto, tome 2', 'Masashi Kishimoto'), c('Naruto, tome 3', 'Masashi Kishimoto'), c('Les androïdes rêvent-ils de moutons électriques ?', 'Philip K. Dick'), c('Wool', 'H. Howey', { isbn: '9782330024307', r: 2 }), c('Le Messie de Dune', 'Frank Herbert'), c('Le Messie de Dune', 'Frank Herbert'), c('Abandon', 'Z', { st: '' })], B);
+  assert.deepEqual(r.neu.map(x => x.t), ['Naruto, tome 2', 'Naruto, tome 3', 'Le Messie de Dune']); assert.deepEqual(r.doute.map(([x, y]) => [x.t, y.t]), [['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner']]);
+  assert.deepEqual(r.maj.map(([x, m]) => [x.id, m]), [['Les Cavernes d\'acier', { st: 'lu', r: 4 }], ['Silo', { r: 2 }]]); assert.equal(r.hors, 1); assert.equal(r.deja, 3);
+});

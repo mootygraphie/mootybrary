@@ -1,5 +1,6 @@
 import { CATALOG, slug } from './data.js';
 import { COVERS } from './covers.js';
+import { babelio, memeNom, texte, trier, versBabelio } from './babelio.js';
 import { affiche, az, cycle, deux, esc, norm, hash, isbn13, same, cultura, isCultura, owned, recommend, loved, fromAuthor, who, neat, gather, parts, duel, diet, sureYear, settle, possible, readEpub, clippings, surname, wishes, heard, asks, stats, isFr, epubText, blurb, plain } from './lib.js';
 import { classe, saga, series, leTome, racine, retouche } from './cycles.js';
 import * as C from './cover.js';
@@ -494,7 +495,7 @@ function avisBox(b) {
   const lu = b.st === 'lu', d = lu && fr(b.date);
   return `<h2>${I.avis}Mon avis${ui.edit ? '' : '<button class="lk" data-act="avis" aria-label="Modifier mon avis">Modifier</button>'}</h2>
   ${lu ? `<div class="rate" role="group" aria-label="Ma note${b.r ? ` : ${dec(b.r)} sur 5` : ''}">${[1, 2, 3, 4, 5].map(n => star(b, n)).join('')}</div>${ui.rated && b.r ? `<p class="mut ctr">Retouche l'étoile pour ${b.r % 1 ? 'effacer' : 'une demi-note'}.</p>` : ''}` : ''}
-  ${ui.edit ? `${lu ? `<label>Date de lecture<input type="date" id="f-date" value="${esc(b.date || '')}" max="${today()}"></label>` : ''}<label>Mes impressions<textarea id="f-note">${esc(b.note || '')}</textarea></label><div class="go2"><button class="btn" data-act="avisok">Enregistrer</button><button class="btn alt" data-act="avisno">Annuler</button></div>` : `${d ? `<p class="ldt">${I.date}Lu le ${d}</p>` : ''}${b.note ? `<p class="blurb">${esc(b.note)}</p>` : ''}`}`;
+  ${ui.edit ? `${lu ? `<label>Date de lecture<input type="date" id="f-date" value="${esc(b.date || '')}" max="${today()}"></label>` : ''}<label>Mes impressions<textarea id="f-note">${esc(b.note || '')}</textarea></label><div class="go2"><button class="btn" data-act="avisok">Enregistrer</button><button class="btn alt" data-act="avisno">Annuler</button></div>` : `${d ? `<p class="ldt">${I.date}Lu le ${d}</p>` : ''}${b.note ? `<p class="blurb">${esc(b.note)}</p>` : ''}${lu && (b.note || b.r) ? versBabelio(b, `<button class="btn alt" data-act="surbab">${I.share}${b.note ? 'Copier ma critique et ouvrir Babelio' : 'Noter aussi sur Babelio'}</button>`) : ''}`}`;
 }
 /** Garde ce qui est écrit dans « Mon avis », même si on quitte la fiche sans toucher « Enregistrer » */
 const keepAvis = () => { const n = $('#f-note'), d = $('#f-date'), b = cur(); if (!n || !b) return; const note = n.value.trim(), date = d ? d.value : b.date; if (note === (b.note || '') && date === b.date) return; b.note = note; b.date = date; save(b); };
@@ -762,8 +763,9 @@ function add(m = mode) {
     : m === 'photo' ? shoot('new')
     : m === 'scan' ? `<div class="cam" id="cam"><svg viewBox="0 0 200 110" aria-hidden="true"><path d="M4 26V4h26M170 4h26v22M196 84v22h-26M30 106H4V84"/></svg></div><p id="cammsg" role="status">J'ouvre la caméra…</p><button class="btn" data-act="cam" id="camgo" hidden>Rallumer la caméra</button><div id="res" class="stack"></div><div class="row"><label class="btn alt">Lire une photo<input type="file" id="shot" accept="image/*" class="vh"></label>${S.live ? '' : '<button class="btn alt" data-act="fakescan">Simuler un scan</button>'}</div><div class="row"><input id="isbn" inputmode="numeric" placeholder="Ou tape l'ISBN" aria-label="ISBN" style="flex:1"><button class="btn alt" data-act="isbn">OK</button></div>`
       : m === 'epub' ? drop('Déposer un EPUB', 'new') + `<p class="mut">Le titre et l'auteur sont lus dans le fichier. ${S.live ? 'Il est rangé dans ton espace privé.' : 'Dans la démo, il reste dans ce navigateur.'}</p>`
-        : m === 'kindle' ? `<p>Branche ton Kindle en USB et choisis <strong>documents/My Clippings.txt</strong>. J'en tire les livres, tes surlignements et la dernière page marquée, sans doublon.</p><label class="drop"><strong>Choisir My Clippings.txt</strong><span class="mut">Lu sur ton appareil</span><input type="file" id="clip" accept=".txt,text/plain" class="vh"></label><p class="mut">Amazon n'ouvre pas la progression en direct. Au quotidien, règle le pourcentage dans la fiche du livre en cours.</p>` : manual();
-  show(`<div class="bd stack"><h1>Ajouter</h1>${chips('mode', [['search', 'Chercher'], ['photo', 'Couverture'], ['scan', 'Code-barres'], ['epub', 'EPUB'], ['kindle', 'Kindle'], ['manual', 'À la main']], m)}${body}</div>`, 'full add'); if (m === 'search') $('#sq').focus(); if (m === 'scan') { last = held; held = ''; cam(); } // de retour d'une fiche, le code qu'on vient de lire est ignoré
+        : m === 'kindle' ? `<p>Branche ton Kindle en USB et choisis <strong>documents/My Clippings.txt</strong>. J'en tire les livres, tes surlignements et la dernière page marquée, sans doublon.</p><label class="drop"><strong>Choisir My Clippings.txt</strong><span class="mut">Lu sur ton appareil</span><input type="file" id="clip" accept=".txt,text/plain" class="vh"></label><p class="mut">Amazon n'ouvre pas la progression en direct. Au quotidien, règle le pourcentage dans la fiche du livre en cours.</p>`
+          : m === 'babelio' ? `<p>Récupère tes livres, leur rangement et tes étoiles. Le fichier se télécharge sur le site de Babelio, pas dans leur appli.</p><a class="btn alt" href="https://www.babelio.com/export_bib.php" target="_blank" rel="noopener">1. Exporter depuis Babelio</a><label class="drop"><strong>2. Choisir le fichier exporté</strong><span class="mut">Biblio_export… .csv, lu sur ton appareil</span><input type="file" id="babel" class="vh"></label><p class="mut">Tu verras le détail avant de valider. Babelio ne met ni tes critiques ni tes dates de lecture dans ce fichier.</p>` : manual();
+  show(`<div class="bd stack"><h1>Ajouter</h1>${chips('mode', [['search', 'Chercher'], ['photo', 'Couverture'], ['scan', 'Code-barres'], ['epub', 'EPUB'], ['kindle', 'Kindle'], ['babelio', 'Babelio'], ['manual', 'À la main']], m)}${body}</div>`, 'full add'); $('#sheet .chip[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); if (m === 'search') $('#sq').focus(); if (m === 'scan') { last = held; held = ''; cam(); } // de retour d'une fiche, le code qu'on vient de lire est ignoré
 }
 /** Où ranger un livre qu'on ajoute : rien n'est choisi d'avance, et « Ajouter » reste bloqué tant que rien ne l'est */
 const PLACE = { lu: ic('M5 12.500l4.500 4.500L19 7'), cours: ic('M12 7C9 5 6 5 3 5.500v13c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500v-13C18 5 15 5 12 7zM12 7v13'), pal: I.pal, wish: I.heart };
@@ -951,6 +953,47 @@ async function kindle(file) {
   }
   sheet.close(); render(); toast(`Kindle importé : ${neu > 1 ? neu + ' nouveaux livres' : neu + ' nouveau livre'}, ${pl(q, 'citation')}.`);
 }
+/* ---------- Babelio : import de l'export, critique à coller là-bas ---------- */
+let bab;
+async function babel(file) {
+  if (!file) return; const l = babelio(texte(await file.arrayBuffer()), [...books, ...CATALOG, ...POOL]); if (!l) return toast('Ce n\'est pas un export de Babelio. Il me faut le fichier .csv de leur site.'); if (!l.length) return toast('Ce fichier est vide.');
+  bab = { ...trier(l, books), off: new Set(), yes: new Set() }; bilan();
+}
+const babPris = () => [...bab.neu.filter(b => !bab.off.has(b.st)), ...bab.doute.filter((_, i) => bab.yes.has(i)).map(d => d[0])];
+const babBtn = () => { const n = babPris().length, m = bab.maj.length, go = [n && pl(n, 'livre'), m && `${pl(m, 'mise')} à jour`].filter(Boolean).join(' et '); return `<button class="btn" id="babgo" data-act="babgo"${go ? '' : ' disabled'}>${go ? `Importer ${go}` : 'Rien à importer'}</button>`; };
+/** Ce que l'import va faire, à valider */
+function bilan() {
+  const { neu, maj, doute, deja, hors } = bab, no = maj.filter(x => x[1].r).length, lu = maj.filter(x => x[1].st).length;
+  const noms = l => `<ul>${l.map(b => `<li>${esc(b.t)}<small>${esc(b.a)}${b.r ? ` · ${stars(b.r)}` : ''}</small></li>`).join('')}</ul>`;
+  show(`<div class="bd stack babl"><h1>Ton fichier Babelio</h1>${neu.length ? `<p>À ajouter. Décoche ce que tu ne veux pas.</p>${Object.entries(ST).map(([k, t]) => { const g = neu.filter(b => b.st === k); return g.length ? `<section class="card"><label><input type="checkbox" data-bab="${k}" checked><strong>${k === 'wish' ? 'Envies' : t}</strong><b>${g.length}</b></label><details><summary>Voir les titres</summary>${noms(g)}</details></section>` : ''; }).join('')}` : ''}
+  ${doute.length ? `<section class="card"><h2>Peut-être déjà chez toi</h2><p class="mut">Coche ceux qu'il faut ajouter quand même.</p>${doute.map(([b, d], i) => `<label><input type="checkbox" data-doute="${i}"><span>${esc(b.t)}<small>ressemble à ${esc(d.t)} (${ST[d.st]})</small></span></label>`).join('')}</section>` : ''}
+  ${maj.length ? `<section class="card"><h2>Déjà chez toi, à compléter</h2><p>${[no && `${pl(no, 'note')} à reprendre`, lu && `${pl(lu, 'livre')} à passer en Lu`].filter(Boolean).join(', ')}. Une note que tu as mise ici n'est jamais remplacée.</p><details><summary>Voir les titres</summary>${noms(maj.map(([b, m]) => ({ ...b, r: m.r })))}</details></section>` : ''}
+  ${deja || hors ? `<p class="mut">${[deja && `${pl(deja, 'livre')} déjà à jour.`, hors && `${pl(hors, 'livre')} laissé${hors > 1 ? 's' : ''} de côté : ${hors > 1 ? 'leur' : 'son'} statut (abandonné, par exemple) n'existe pas ici.`].filter(Boolean).join(' ')}</p>` : ''}
+  ${babBtn()}<button class="btn alt" data-act="mode" data-v="babelio">Annuler</button></div>`, 'full');
+}
+function babgo() {
+  if (!bab) return; const l = [], pris = new Set(books.map(b => b.id)), neu = babPris(); ui.hold = null;
+  for (const { le, st, r, ...b } of neu) {
+    const k = CATALOG.find(x => same(x, b)); let id = 'b-' + (b.isbn || slug(b.t + ' ' + b.a)); while (pris.has(id)) id += '-2'; pris.add(id);
+    const n = { ...k, ...b, t: k?.t || b.t, y: k?.y || b.y, id, st, g: k?.g || [], date: '', added: le || today(), ...(r && st === 'lu' ? { r } : {}), ...(st === 'wish' ? { prio: 2 } : {}), bi: 1 }; n.a = neat(n.a); classe(n, [...books, ...l]); l.push(n);
+  }
+  const maj = bab.maj.map(([b, m]) => get(b.id) && Object.assign(get(b.id), m, m.st ? { added: b.added || b.date || today(), date: '' } : {})).filter(Boolean), env = neu.some(b => b.st === 'wish') || bab.maj.some(x => x[1].st); bab = null;
+  S.putAll([...l, ...maj]); if (S.live) books.unshift(...l.filter(b => !get(b.id))); cheer(); if (env) publish(); stored = true; sheet.close(); render(); toast(`Babelio importé : ${[l.length && pl(l.length, 'livre'), maj.length && `${pl(maj.length, 'mise')} à jour`].filter(Boolean).join(', ')}.`); setTimeout(habille, 1500); setTimeout(dates, 3000); setTimeout(forge, 3000);
+}
+/** Habille un par un les livres importés (b.bi) : couverture, pages, genres, et l'auteur s'il est écrit autrement */
+async function habille() {
+  if (habille.on || !ready || !LIVE) return; habille.on = true; const no = new Set(); let down = 0;
+  try {
+    for (let b; (b = books.filter(b => b.bi && !no.has(b.id)).sort((x, y) => (x.st !== 'lu') - (y.st !== 'lu'))[0]);) {
+      if (!navigator.onLine) return; const id = b.id, k = b.t + '|' + b.a; let e, c = src(b); try { if (b.isbn) [e] = await online('', b.isbn); down = 0; } catch { if (++down > 3) return; await new Promise(r => setTimeout(r, 15000 * down)); continue; }
+      const a = !c && !e?.cover && (await apple(b.t + ' ' + who(b.a))).find(d => owned(d, b) && owned(b, d)); no.add(id); b = get(id); if (!ready) return; if (!b) continue;
+      if (!b.cover && !b.shot) b.cover = e?.cover || a?.cover || null; b.p ||= e?.p || null; if (!b.g?.length) b.g = e?.g?.length ? e.g : a?.g || []; if (k === b.t + '|' + b.a) { const w = [e?.a, a?.a].find(x => x && !x.includes(',') && memeNom(x, b.a)); if (w) b.a = neat(w); } delete b.bi; save(b);
+      if (!sheet.open && !app.contains(document.activeElement)) render(true); await new Promise(r => setTimeout(r, habille.gap || 3000));
+    }
+  } finally { habille.on = false; }
+}
+/** Copie dans le geste même : après une attente, certains navigateurs refusent */
+function copie(t) { const e = document.createElement('textarea'); e.value = t; e.readOnly = true; e.className = 'vh'; (sheet.open ? sheet : document.body).append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } e.remove(); if (!ok) navigator.clipboard?.writeText(t).catch(() => { }); }
 async function pagePhoto(f) {
   const box = $('#ocr'), id = ui.id; if (!f || !box) return; box.innerHTML = '<p>Lecture de la page…</p><div class="bar"><i id="ocrp" style="width:5%"></i></div>';
   try { const m = await import('./ocr.js'), l = m.phrases(await m.read(f, p => { if ($('#ocrp')) $('#ocrp').style.width = p * 100 + '%'; })); if (ui.id !== id || !$('#ocr')) return; $('#ocr').innerHTML = l.length ? `<p>Touche les phrases à garder.</p><div class="phr">${l.map(s => `<button data-act="phr" aria-pressed="false">${esc(s)}</button>`).join(' ')}</div>` : '<p>Je n\'ai pas trouvé de texte. Cadre bien à plat, avec de la lumière.</p>'; }
@@ -979,6 +1022,7 @@ const A = {
   titre0: d => { $('#e-t').value = d.v; toast('Touche « Enregistrer » pour le garder.'); },
   open: d => { stopCam(); freshBook(); book(d.id); },
   side: d => { keepAvis(); ui.side = d.v; ui.tool = ''; ui.edit = ui.rated = false; book(ui.id); $('#side-' + d.v)?.focus({ preventScroll: true }); }, tool: d => { keepAvis(); ui.tool = ui.tool === d.v ? '' : d.v; book(ui.id); $('#tl-' + d.v)?.focus({ preventScroll: true }); $('.tp')?.scrollIntoView({ block: 'nearest' }); },
+  babgo, surbab: () => { const b = cur(); if (b.note) copie(b.note); toast(b.note ? `Critique copiée : colle-la sur Babelio${b.r ? `, avec ${dec(b.r)} étoiles` : ''}.` : `Ta note à reporter : ${dec(b.r)} sur 5.`); },
   avis: () => { ui.edit = true; book(ui.id); $('#f-note').focus({ preventScroll: true }); }, avisok: () => { keepAvis(); ui.edit = false; render(true); book(ui.id); toast('Enregistré.'); }, avisno: () => { ui.edit = false; book(ui.id); }, close: () => sheet.close(), add: d => add(d.v || 'search'), mode: d => add(d.v), go: d => { location.hash = d.v; },
   spine: (d, el) => { if (el.classList.contains('on')) return book(d.id); const o = el.parentElement.querySelector('.on'); if (o) { o.classList.remove('on'); ui.open.delete(o.dataset.id); } el.classList.add('on'); ui.open.add(d.id); },
   spin: (d, el) => { if (ui.at === d.id) return book(d.id); el.parentElement.scrollTo({ left: [...el.parentElement.children].indexOf(el) * STEP, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
@@ -1040,7 +1084,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'wl-k') { ui.hold = null; const k = e.target.value, o = choixW(); o.k = k; o.asc = k === 'titre' || k === 'auteur'; retiens(); return reWish(); }
   const t = e.target, f = t.id === 'f-pcr' ? 'pc' : t.dataset.f;
   if (t.id === 'name') { setMeta({ name: t.value.trim() || 'Moi' }); publish(); toast('Enregistré.'); } if (t.dataset.pays && t.value) { setMeta({ pays: { ...meta.pays, [t.dataset.pays]: t.value } }); render(true); toast('Tampon ajouté.'); }
-  if (t.id === 'clip') kindle(t.files[0]); if (t.id === 'shotq') pagePhoto(t.files[0]); if (t.id === 'shots') backPhoto(t.files[0]); if (t.dataset.cover) photo(t.files[0], t.dataset.cover); if (t.dataset.epub) epub(t.files[0], t.dataset.epub);
+  if (t.id === 'clip') kindle(t.files[0]); if (t.id === 'babel') babel(t.files[0]); if (t.dataset.bab) { bab.off[t.checked ? 'delete' : 'add'](t.dataset.bab); $('#babgo').outerHTML = babBtn(); } if (t.dataset.doute) { bab.yes[t.checked ? 'add' : 'delete'](+t.dataset.doute); $('#babgo').outerHTML = babBtn(); } if (t.id === 'shotq') pagePhoto(t.files[0]); if (t.id === 'shots') backPhoto(t.files[0]); if (t.dataset.cover) photo(t.files[0], t.dataset.cover); if (t.dataset.epub) epub(t.files[0], t.dataset.epub);
   if (t.id === 'shot' && t.files[0]) { try { const im = await createImageBitmap(t.files[0]), r = await decode(im, im.width, im.height); r ? code(r) : toast('Aucun code-barres lisible sur cette photo.'); } catch { toast('Photo illisible.'); } }
   if (!f) return; const b = cur(); if (!b) return; if (f === 'cultura' && t.value && !isCultura(t.value.trim())) return toast('Il faut un lien https://www.cultura.com/…');
   if (f === 'pc') { b.pc = Math.min(100, Math.max(0, +t.value || 0)); if (b.p) b.page = Math.round(b.pc * b.p / 100); } else if (f === 'page') { b.page = Math.max(0, +t.value || 0); delete b.pc; } else b[f] = f === 'prio' ? +t.value : t.value.trim(); if (f === 'prio') ui.hold = null;
@@ -1060,6 +1104,6 @@ let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
-  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(cycles, first ? 3500 : 400); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); setTimeout(vivier, first ? 12000 : 2000); cheer(); if (first) setTimeout(rattrape, 4000); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
+  S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(cycles, first ? 3500 : 400); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); setTimeout(habille, first ? 8000 : 1500); setTimeout(vivier, first ? 12000 : 2000); cheer(); if (first) setTimeout(rattrape, 4000); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
     why => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = gate(why); });
 })();
