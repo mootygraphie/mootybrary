@@ -1,10 +1,11 @@
 // Reliques (un objet par livre), quiz, passeport, défis, succès : tout est calculé à partir de la bibliothèque.
 import { norm, hash, who, spellings } from './lib.js';
 import { CATALOG } from './data.js';
-import { fromPlot, fromText } from './plot.js';
+import { fromPlot, fromText, twins } from './plot.js';
 import { MOTIFS, SPECS, pick } from './relics.js';
 import { theme } from './themes.js';
 import { MOMENTS } from './moments.js';
+import { DIAMANT } from './diamant.js';
 const last = s => norm(s.split(/\s*:\s*/).at(-1)), WHO = new Map(), ALIAS = [['La Couleur venue d\'ailleurs', 'La Couleur tombée du ciel'], ['L\'Ombre immémoriale', 'Dans l\'abîme du temps'], ['Celui qui chuchotait', 'Celui qui chuchotait dans les ténèbres'], ['Le Chuchoteur dans les ténèbres', 'Celui qui chuchotait dans les ténèbres'], ['L\'Abomination de Dunwich', 'L\'Horreur à Dunwich'], ['Le Cauchemar d\'Innsmouth et autres nouvelles', 'Le Cauchemar d\'Innsmouth'], ['Le Tour du monde en 80 jours', 'Le Tour du monde en quatre-vingts jours'], ['20 000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['20000 lieues sous les mers', 'Vingt mille lieues sous les mers'], ['L\'Étrange Cas du Dr Jekyll et de Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Docteur Jekyll et Mister Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Dr Jekyll et Mr Hyde', 'L\'Étrange Cas du docteur Jekyll et de M. Hyde'], ['Frankenstein ou le Prométhée moderne', 'Frankenstein'], ['Les aventures d\'Alice au pays des merveilles', 'Alice au pays des merveilles'], ['Player One', 'Ready Player One'], ['Catching Fire', 'Hunger Games : L\'Embrasement'], ['Révélation : Wayward Pines, T1', 'Wayward Pines, T1 : Révélation'], ['Révélation', 'Wayward Pines, T1 : Révélation'], ['Rébellion', 'Rébellion : Wayward Pines, T2'], ['Destruction', 'Destruction : Wayward Pines, T3'], ['The Hunger Games', 'Hunger Games'], ['Fantastic Voyage', 'Le Voyage fantastique'], ['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner'], ['Dix petits nègres', 'Ils étaient dix'], ['Le Seigneur des anneaux : La Fraternité de l\'anneau', 'La Communauté de l\'anneau'], ['La Fraternité de l\'anneau', 'La Communauté de l\'anneau']];
 // titre | nom de la relique | teinte | dessin 64×64 (a clair, b moyen, c sombre, l trait)
 const R = `Dune|Ver des sables|32|<path class="b" d="M4 50q14-10 28-4t28-2v14H4z"/><path class="a" d="M18 48C14 26 26 10 40 12s18 16 10 34l-10 3c6-12 6-22-2-23s-10 10-8 21z"/><path class="c" d="M36 12c10-4 22 4 20 16-6 4-18 0-20-16z"/><path class="l" d="m40 15 4 5 1-6M48 17l1 6 4-4M22 32l9 2M20 40l10 1M44 40l8 2"/>
@@ -50,8 +51,9 @@ export const relic = b => crafted(b) || (m => ({ t: b.t, n: m.n, h: 262, s: m.s 
 /** Combien de fois chaque objet est déjà donné à un autre livre */
 export const taken = (books, me) => books.reduce((m, b) => { const k = b !== me && (crafted(b)?.k || (!crafted(b) && b.mo)); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map());
 export const choose = (b, texts, books, themes, keep) => pick(b, texts, taken(books, b), themes, keep);
-export const METAL = ['', 'Bronze', 'Argent', 'Or'];
-export const medal = (r, tier, cls = '') => `<span class="rel t${tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg>${tier ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
+export const METAL = ['', 'Bronze', 'Argent', 'Or', 'Diamant'];
+// La classe t4 est celle des reliques irisées du quiz du jour : le diamant prend t5
+export const medal = (r, tier, cls = '') => `<span class="rel t${tier > 3 ? 5 : tier || 0} ${cls}" style="--h:${r.h}"><svg class="rs" viewBox="0 0 64 64" aria-hidden="true">${r.s}</svg>${tier ? '<i class="in"></i><i class="gls"></i>' : ''}</span>`;
 
 // Cinq questions par livre : question > bonne réponse / autres / autres / autres
 const Q = `L'Horreur à Dunwich@Lovecraft|Qu'a d'anormal le petit Wilbur Whateley ?>Il grandit beaucoup trop vite/Il ne parle à personne/Il est aveugle de naissance/Il a une peur panique de l'eau|Quel livre interdit cherche-t-il à la bibliothèque ?>Le Nécronomicon/La Bible/Le Livre des morts/L'Odyssée|Qu'est-ce qui tue Wilbur ?>Un chien de garde/La foudre/Une balle perdue/Un poison|Qu'a d'effrayant la créature qui ravage Dunwich ?>Elle est invisible/Elle parle latin/Elle crache du feu/Elle vole|Qui était en fait cette créature ?>Le frère jumeau de Wilbur/Le grand-père de Wilbur/Un ours/Un ancien prêtre
@@ -184,7 +186,7 @@ Des souris et des hommes@Steinbeck|De quoi rêvent George et Lennie ?>D'une peti
 La Ferme des animaux@Orwell|Qui les animaux chassent-ils au début ?>Le fermier Jones/Les cochons/Les chiens/Le vétérinaire|Quel cochon Napoléon fait-il chasser ?>Boule de Neige/Sage l'Ancien/Brille-Babil/Malabar|Qu'arrive-t-il au cheval Malabar, épuisé ?>On le vend à l'équarrisseur/On l'envoie finir ses jours au pré/Il s'enfuit/Il devient le nouveau chef|Que construisent les animaux à grand-peine ?>Un moulin/Un pont/Une école/Un mur|À quoi ressemblent les cochons à la fin ?>À des hommes/À des loups/À des chevaux/À des rois maudits
 La Planète des singes@Boulle|Que sont les humains sur la planète Soror ?>Des bêtes chassées/Des dieux vivants/Des marchands/Des fantômes|Quelle chimpanzé aide Ulysse Mérou ?>Zira/Nova/Phyllis/Hélène|Comment Ulysse prouve-t-il son intelligence ?>Il parle devant une assemblée de singes/Il construit une petite fusée/Il gagne un duel contre un gorille/Il dessine une carte|Que découvre-t-il en revenant sur Terre ?>Des singes l'y attendent/Elle est entièrement vide/Rien n'a changé/L'eau recouvre tout|Où un couple de voyageurs trouve-t-il ce récit ?>Dans une bouteille dans l'espace/Dans une grotte, sur la planète Soror/Dans une bibliothèque/Au fond de la mer`;
 const QUIZ = new Map();
-for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); e.mo = MOMENTS.get(h); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, [...(QUIZ.get(k) || []), { w: n.split(',').map(norm), e }]); WHO.set(k, n.split(',').map(norm)); } }
+for (const l of Q.split('\n')) { const [h, ...q] = l.split('|'), [t, w] = h.split('@'), n = w || CATALOG.find(c => norm(c.t) === norm(t))?.a.split(' ').at(-1) || '', e = q.map(x => { const i = x.lastIndexOf('>'), a = x.slice(i + 1).split('/'); return { q: x.slice(0, i), ok: a[0], a }; }); e.mo = MOMENTS.get(h); e.di = DIAMANT.get(h); for (const k of new Set([norm(t), last(t)])) { QUIZ.set(k, [...(QUIZ.get(k) || []), { w: n.split(',').map(norm), e }]); WHO.set(k, n.split(',').map(norm)); } }
 for (const r of [...RELICS, ...SPECS]) for (const k of new Set([norm(r.t), last(r.t)])) byT.set(k, [...(byT.get(k) || []), { w: r.w ? r.w.split(',').map(norm) : WHO.get(k) || [], e: r }]);
 for (const [x, y] of ALIAS) for (const M of [QUIZ, byT]) if (M.has(norm(y))) M.set(norm(x), [...(M.get(norm(x)) || []), ...M.get(norm(y))]);
 const DULL = /^((tome|livre|volume|vol|t|book) ?(1|i|un|one)|integrale|roman|poche|edition.*|nouvelle.*|texte integral)$/, parts = t => t.split(/\s*[:(),–—]\s*|\s+-\s+/).map(norm).filter(Boolean);
@@ -214,9 +216,23 @@ export const bookQuiz = (b, plots = [], text = []) => {
   const P = fromPlot(b, plots), E = fromText(b, text), talk = P.filter(q => !q.gap), q = [...talk.slice(0, E.length > 4 ? 2 : 5), ...E, ...talk.slice(2), ...P.filter(q => q.gap)].filter((x, i, l) => l.findIndex(y => y.q === x.q && y.ok === x.ok) === i);
   return q.length < 5 ? null : q.slice(0, 5).map(x => ready({ ...x, t: b.t }));
 };
+/** La question Diamant, après l'or : écrite pour ce livre, sinon tirée de l'EPUB ou du résumé, avec plus de propositions et jamais une de celles du dernier quiz (b.dx). */
+export const hardQuiz = (b, plots = [], text = []) => {
+  const w = written(b); if (w) return w.di ? { ...ready(w.di), t: b.t } : null;
+  const all = [...fromText(b, text), ...fromPlot(b, plots)], RX = [/^Qui dit/, /^Que se passe-t-il dans ce livre|autre passage vient|lequel est le bon|Laquelle de ces scènes|Quelle autre scène|parmi celles-là/], l = mix(all.filter(q => !b.dx?.includes(q.ok))), q = RX.map(r => l.find(q => r.test(q.q))).find(Boolean) || l.find(q => !q.gap) || l[0]; if (!q) return null;
+  const r = RX.find(r => r.test(q.q)), good = new Set(all.map(x => x.ok)), a = [...q.a], kin = (x, y) => norm(x).split(' ').some(t => norm(y).split(' ').includes(t));
+  if (r) for (const x of mix(all.filter(x => r.test(x.q)).flatMap(x => x.a.slice(1)))) if (a.length < 6 && !a.some(y => r === RX[0] ? kin(x, y) : twins(x, y)) && (r === RX[0] ? !q.q.includes(x) : !good.has(x))) a.push(x);
+  return { ...ready({ ...q, a }), t: b.t };
+};
+/** Trois essais par quiz. Ceux d'avant la règle (2/1/2027) n'étaient pas comptés : une médaille ou une attente en vaut un. */
+export const TRIES = 3;
+export const tries = b => b.es ?? (b.medal || b.lock && (b.plot || written(b)) ? 1 : 0);
+export const spent = b => !(b.medal > 2) && tries(b) >= TRIES;
+/** Diamant encore possible : relique en or, et question jamais répondue (b.dia : 1 gagné, -1 manqué, ou la question posée et laissée en route) */
+export const shiny = b => b.medal === 3 && !(b.dia === 1 || b.dia === -1);
 /** Un joker (b.free) efface l'attente. 3 bonnes réponses sur 5 : bronze, 4 : argent, 5 : or. Sauf en or, une semaine d'attente avant de retenter, que la relique soit gagnée ou non. */
 export const tier = ok => Math.max(0, ok - 2);
-export const locked = (b, now = Date.now()) => { const end = b.medal === 3 || b.free ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
+export const locked = (b, now = Date.now()) => { const end = b.medal > 2 || b.free || spent(b) ? 0 : Math.max(b.lock || 0, b.medal && b.won ? Date.parse(b.won) + 7 * 864e5 : 0); return end > now && (b.plot || written(b)) ? Math.ceil((end - now) / 864e5) : 0; };
 /** Une question par livre, puis on repasse sur les mêmes s'il y en a moins de cinq */
 export function dailyQuiz(read, plots = new Map()) {
   const l = mix(read).map(b => (written(b) ? mix(ask(written(b))) : fromPlot(b, plots.get(b.id) || [])).map(q => ({ ...q, t: b.t }))).filter(q => q.length), out = [];
@@ -241,7 +257,7 @@ export function level(books, meta) {
 /** Un trophée gagné le reste (meta.tro). `x` : secret tant qu'il n'est pas gagné. */
 export function trophies(books, meta) {
   const lu = books.filter(b => b.st === 'lu'), n = f => lu.filter(f).length, tally = f => lu.reduce((m, b) => { const k = f(b); if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), most = f => Math.max(0, ...Object.values(tally(f))), kinds = f => Object.keys(tally(f)).length;
-  const g = k => n(b => b.g?.includes(k)), pages = lu.reduce((s, b) => s + (b.p || 0), 0), rel = n(b => b.medal), gold = n(b => b.medal === 3), quotes = books.reduce((s, b) => s + (b.quotes?.length || 0), 0), ok = meta.quizOk || 0, run = meta.bestStreak || 0, pen = b => norm(who(b.a)), wait = Math.max(0, ...lu.map(b => b.added && b.date ? Math.floor((new Date(b.date) - new Date(b.added)) / 864e5) : 0));
+  const g = k => n(b => b.g?.includes(k)), pages = lu.reduce((s, b) => s + (b.p || 0), 0), rel = n(b => b.medal), gold = n(b => b.medal > 2), quotes = books.reduce((s, b) => s + (b.quotes?.length || 0), 0), ok = meta.quizOk || 0, run = meta.bestStreak || 0, pen = b => norm(who(b.a)), wait = Math.max(0, ...lu.map(b => b.added && b.date ? Math.floor((new Date(b.date) - new Date(b.added)) / 864e5) : 0));
   return [
     ['Premier pas', 'Finir un livre', lu.length, 1, 'patte'], ['Vingt sous les mers', 'Finir 20 livres', lu.length, 20, 'ancre'], ['À mi-pente', 'Finir 50 livres', lu.length, 50, 'montagne'], ['Centurion', 'Finir 100 livres', lu.length, 100, 'casque'],
     ['Grand galop', 'Lire 10 000 pages', pages, 10000, 'fer'], ['Long-courrier', 'Lire 50 000 pages', pages, 50000, 'avion'], ['Presse-papiers', 'Finir un pavé de 800 pages', Math.max(0, ...lu.map(b => b.p || 0)), 800, 'grimoire'], ['Poids plume', 'Lire 5 livres de moins de 200 pages', n(b => b.p && b.p < 200), 5, 'papillon'],

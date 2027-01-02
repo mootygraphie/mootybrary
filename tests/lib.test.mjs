@@ -414,3 +414,15 @@ test('installer l\'appli : l\'appareil est reconnu, chacun a ses gestes', async 
   assert.deepEqual(v(`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${W} Chrome/140.0 Safari/537.36 Edg/140.0`), ['ordi', 'chrome', false]);
   const t = (k, a) => gestes(k, a).map(g => g[1]).join(' '), iph = appareil(`${IP} Version/26.0 Mobile/15E148 Safari/604.1`, 5); assert.match(t('ios', iph), /Sur l'écran d'accueil/); assert.match(t('android', iph), /Installer/); assert.match(t('ordi', appareil(mac, 0)), /Dock/); assert.match(t('ios', appareil(`${IP} Mobile/15E148 Instagram 300.0`, 5)), /^Ouvre cette page dans <b>Safari/);
 });
+test('question Diamant : une par livre écrit, quatre réponses, jamais une du quiz', async () => {
+  const { DIAMANT } = await import('../public/diamant.js'), src = readFileSync(new URL('../public/game.js', import.meta.url), 'utf8').match(/const Q = `([\s\S]*?)`/)[1].split('\n'), { norm } = await import('../public/lib.js');
+  assert.equal(DIAMANT.size, src.length);
+  for (const l of src) { const [h, ...q] = l.split('|'), d = DIAMANT.get(h), [t, w] = h.split('@'); assert.ok(d, h); assert.equal(new Set(d.a).size, 4, h); assert.ok(/ \?$/.test(d.q), h); assert.ok(!q.some(x => norm(x.split('>')[0]) === norm(d.q) || norm(x.slice(x.lastIndexOf('>') + 1).split('/')[0]) === norm(d.ok)), h); if (w) assert.equal(G.hardQuiz({ t, a: w.split(',')[0] })?.ok, d.ok, h); }
+  assert.equal(G.hardQuiz({ t: 'Inconnu au bataillon', a: 'Personne' }), null);
+});
+test('trois essais par quiz, puis plus rien ; l\'or ouvre le diamant une fois', () => {
+  const b = { t: 'Dune', a: 'Frank Herbert' }, day = Date.now() + 5 * 864e5; assert.equal(G.tries(b), 0); assert.equal(G.tries({ ...b, medal: 1 }), 1); assert.equal(G.tries({ ...b, lock: day }), 1); assert.equal(G.tries({ ...b, medal: 2, es: 3 }), 3);
+  for (const medal of [0, 1, 2]) { assert.ok(!G.spent({ ...b, medal, es: 2 })); assert.ok(G.spent({ ...b, medal, es: 3 })); assert.equal(G.locked({ ...b, medal, es: 3, lock: day }), 0); } assert.ok(G.locked({ ...b, es: 2, lock: day }) > 0);
+  assert.ok(!G.spent({ ...b, medal: 3, es: 3 })); assert.ok(G.shiny({ ...b, medal: 3 })); assert.ok(G.shiny({ ...b, medal: 3, dia: { q: 'x' } })); for (const x of [{ medal: 2 }, { medal: 3, dia: -1 }, { medal: 4, dia: 1 }]) assert.ok(!G.shiny({ ...b, ...x }));
+  const xp = medal => G.level([{ ...b, st: 'lu', medal }], {}).xp; assert.equal(xp(4) - xp(3), 60); assert.match(G.medal(G.relic(b), 4), /class="rel t5 /);
+});
