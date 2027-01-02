@@ -404,3 +404,13 @@ test('Babelio : sans doublon, sans écraser une note, tomes distincts', async ()
   assert.deepEqual(r.neu.map(x => x.t), ['Naruto, tome 2', 'Naruto, tome 3', 'Le Messie de Dune']); assert.deepEqual(r.doute.map(([x, y]) => [x.t, y.t]), [['Les androïdes rêvent-ils de moutons électriques ?', 'Blade Runner']]);
   assert.deepEqual(r.maj.map(([x, m]) => [x.id, m]), [['Les Cavernes d\'acier', { st: 'lu', r: 4 }], ['Silo', { r: 2 }]]); assert.equal(r.hors, 1); assert.equal(r.deja, 3);
 });
+test('installer l\'appli : l\'appareil est reconnu, chacun a ses gestes', async () => {
+  const { appareil, gestes } = await import('../public/pose.js'), W = 'AppleWebKit/537.36 (KHTML, like Gecko)', M = 'AppleWebKit/605.1.15 (KHTML, like Gecko)', IP = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) ${M}`, mac = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${M} Version/26.0 Safari/605.1.15`;
+  const v = (ua, p) => { const a = appareil(ua, p); return [a.k, a.nav, a.dedans]; };
+  assert.deepEqual(v(`${IP} Version/26.0 Mobile/15E148 Safari/604.1`, 5), ['ios', 'safari', false]); assert.deepEqual(v(`${IP} CriOS/140.0 Mobile/15E148 Safari/604.1`, 5), ['ios', 'autre', false]); assert.deepEqual(v(`${IP} Mobile/15E148 Instagram 300.0`, 5), ['ios', 'autre', true]);
+  assert.deepEqual(v(mac, 5), ['ios', 'safari', false]); assert.ok(appareil(mac, 5).ipad); assert.deepEqual(v(mac, 0), ['ordi', 'safari', false]);
+  assert.deepEqual(v(`Mozilla/5.0 (Linux; Android 10; K) ${W} Chrome/140.0.0.0 Mobile Safari/537.36`, 5), ['android', 'chrome', false]); assert.deepEqual(v(`Mozilla/5.0 (Linux; Android 10; K) ${W} SamsungBrowser/28.0 Chrome/130.0 Mobile Safari/537.36`, 5), ['android', 'samsung', false]);
+  assert.deepEqual(v('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0', 5), ['android', 'firefox', false]); assert.deepEqual(v(`Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) ${W} Version/4.0 Chrome/140.0 Mobile Safari/537.36`, 5), ['android', 'chrome', true]);
+  assert.deepEqual(v(`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${W} Chrome/140.0 Safari/537.36 Edg/140.0`), ['ordi', 'chrome', false]);
+  const t = (k, a) => gestes(k, a).map(g => g[1]).join(' '), iph = appareil(`${IP} Version/26.0 Mobile/15E148 Safari/604.1`, 5); assert.match(t('ios', iph), /Sur l'écran d'accueil/); assert.match(t('android', iph), /Installer/); assert.match(t('ordi', appareil(mac, 0)), /Dock/); assert.match(t('ios', appareil(`${IP} Mobile/15E148 Instagram 300.0`, 5)), /^Ouvre cette page dans <b>Safari/);
+});

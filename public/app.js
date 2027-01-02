@@ -8,6 +8,7 @@ import * as G from './game.js';
 import * as W from './gains.js';
 import * as K from './collections.js';
 import * as D from './decors.js';
+import * as P from './pose.js';
 import { reste, roue } from './roue.js';
 import { THEMES, theme, icone, symboles, symbole, etape, PALIERS } from './themes.js';
 import { incipit, excerpt, cutShort, misnamed, doubled } from './plot.js';
@@ -444,6 +445,7 @@ function passport() {
   return `<div class="pass">${[...m].sort((a, b) => b[1].length - a[1].length).map(([c, l], i) => { const h = hash(c); return `<div class="stamp s${h % 3}" style="--r:${h % 17 - 8}deg;--k:${[212, 350, 158, 268, 24][h % 5]}"><b${c.length > 15 || /[^- ]{10}/.test(c) ? ' class="sm"' : ''}>${esc(c)}</b><span>${pl(l.length, 'livre')}</span><small>${(d => d ? `${d.slice(5, 7)}.${d.slice(0, 4)}` : '')(l.at(-1).date)}</small></div>`; }).join('') || '<p>Ton premier tampon arrive avec ton premier livre lu.</p>'}</div>${[...un].slice(0, 3).map(([k, a]) => `<label style="margin-top:12px">D'où vient ${esc(a)} ?<select data-pays="${esc(k)}" id="pays-${esc(k.replace(/ /g, '-'))}"><option value="">Choisir un pays</option>${G.COUNTRIES.map(c => `<option>${c}</option>`).join('')}</select></label>`).join('')}`;
 }
 async function publicPage(sl) {
+  P.volet(false);
   document.body.classList.add('pub'); $('#tools').innerHTML = `<span class="brand"><img src="icon.svg" alt="">Mootybrary</span>`; app.innerHTML = '<p class="pad" style="padding-top:40px">Ouverture de la liste…</p>';
   let w; try { w = await S.wishlist(sl); } catch { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('La liste n\'a pas pu être chargée. Vérifie ta connexion et recharge la page.')}</div>`; return; }
   if (!location.hash.startsWith('#w-')) return; if (!w) { app.innerHTML = `<div class="pad" style="padding-top:40px">${none('Ce lien ne correspond à aucune liste.')}</div>`; return; }
@@ -464,13 +466,15 @@ function frame() {
   const k = (meta.deco?.f || '') + accent(); if (frame.k === k) return; frame.k = k; const u = D.cadreUrl(meta.deco?.f, accent()); root.toggleAttribute('data-cadre', !!u);
   $('#dzf').textContent = u ? `.cv:not(.ro .cv,.cvf .cv,.hit .cv) .fa::after{background:${u} 0 0/100% 100% no-repeat;box-shadow:none}` : '';
 }
+/** Le petit volet « Installe l'appli » : à l'entrée et sur l'accueil, seulement dans un navigateur */
+const pose = () => P.volet(S.live && !location.hash.startsWith('#w-') && (!!$('.gate') || ready && tab() === 'accueil'));
 function render(keep) {
   if (location.hash.startsWith('#w-')) return publicPage(location.hash.slice(3));
   document.body.classList.remove('pub'); if (!ready) return; if (location.hash === '#jouer') history.replaceState(null, '', '#reliques'); if (location.hash === '#stats') { ui.volet = 'stats'; history.replaceState(null, '', '#compte'); } gather(books.map(b => b.a), CATALOG.map(c => c.a), books.filter(b => b.nf));
   const y = scrollY, t = tab(), f = document.activeElement?.id, pos = document.activeElement?.selectionStart, hx = $('.nows')?.scrollLeft;
   look(); $('#tools').innerHTML = `${brand(t)}${[['souhaits', 'Mes envies', I.heart], ['compte', 'Mon compte', I.user]].map(([k, n, i]) => `<a class="stl" href="#${k}" aria-label="${n}"${t === k ? ' aria-current="page"' : ''}>${i}</a>`).join('')}`;
   $('#nav').innerHTML = [['accueil', 'Accueil'], ['biblio', 'Biblio'], 0, ['pal', 'PAL'], ['reliques', 'Reliques']].map(x => x ? `<a href="#${x[0]}"${x[0] === t ? ' aria-current="page"' : ''}>${I[x[0]]}<span>${x[1]}</span></a>` : `<button data-act="add" aria-label="Ajouter un livre">${I.plus}</button>`).join('');
-  app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); spin(); poster(); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx; stuck();
+  app.className = 'v-' + t; const ty = keep && ui.trayOf === ui.metal ? $('.tray .album')?.scrollTop : 0; ui.trayOf = ui.metal; app.innerHTML = V[t](); spin(); poster(); fitTray(ty); scrollTo(0, keep ? y : 0); if (keep && hx && $('.nows')) $('.nows').scrollLeft = hx; stuck(); pose();
   if (keep && f && app.contains(document.getElementById(f))) { const e = document.getElementById(f); e.focus({ preventScroll: true }); try { e.setSelectionRange(pos, pos); } catch { } }
 }
 const X = `<button class="x" data-act="close" aria-label="Fermer">${I.x}</button>`;
@@ -1066,6 +1070,7 @@ const A = {
   reserve2: async d => { const by = $('#by').value.trim(); if (!by) return toast('Indique ton prénom.'); try { await S.reserve(ui.pub, d.id, by); toast('Réservé. Motus !'); } catch { toast('Quelqu\'un l\'a peut-être réservé juste avant.'); } publicPage(ui.pub); },
   resetres: async () => { try { await S.resetRes(meta.slug); toast('Réservations effacées.'); } catch { toast('Échec, réessaie.'); } }, resetdemo: () => S.reset(), login: () => S.login().catch(() => toast('Connexion annulée.')), logout: () => S.logout(), retry: () => location.reload(),
   unguest: d => { if (ui.unguest !== d.v) { ui.unguest = d.v; return render(true); } ui.unguest = null; S.guest(d.v, false).then(() => toast('Compte retiré.'), () => toast('Échec. Vérifie ta connexion.')); render(true); },
+  pose: () => P.installe(glass, copy), poseaide: () => P.installe(glass, copy, true), posenon: P.plusTard,
   aide: async d => { let m; try { m = await import('./aide.js'); } catch { return toast('L\'aide n\'a pas pu s\'ouvrir. Vérifie ta connexion.'); } show(m.page(d.v), 'full aide a-' + (d.v || 'sommaire')); if (d.s) document.getElementById('as-' + d.s)?.scrollIntoView(); }, zoom: (d, el) => el.setAttribute('aria-pressed', el.classList.toggle('big')), visit: d => { sheet.close(); location.hash === '#' + d.v ? scrollTo(0, 0) : location.hash = d.v; },
   volet: d => { const near = ui.volet !== d.v; ui.volet = near ? d.v : null; render(true); const e = $('#vol-' + d.v), g = $('#ro-g'), x = g?.querySelector('[aria-pressed=true]'); if (x) g.scrollLeft = x.offsetLeft - g.offsetLeft - (g.clientWidth - x.offsetWidth) / 2; e?.focus({ preventScroll: true }); if (near && e && (e.getBoundingClientRect().top < $('#tools').offsetHeight || d.v !== 'reglages')) e.parentElement.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
   genre: d => { setMeta({ g: d.v }); garde(d); }, gcoul: d => reglage({ c: d.v }, d), gacc: d => reglage({ t: d.v }, d), gsym: d => reglage({ s: d.v }, d),
@@ -1103,7 +1108,7 @@ let rw = innerWidth; addEventListener('resize', () => { stuck(); if (innerWidth 
 
 (async () => {
   try { S = LIVE ? await fireStore() : demoStore(); } catch { window.boot?.ready(); app.innerHTML = `<div class="pad" style="padding-top:60px">${none('L\'appli n\'arrive pas à joindre Firebase. Vérifie ta connexion et recharge la page.')}</div>`; return; }
-  S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
+  P.guette(pose); S.onError = () => toast('Pas enregistré : vérifie ta connexion.'); document.body.classList.toggle('live', LIVE); if (location.hash.startsWith('#w-')) { render(); window.boot?.ready(); }
   S.open((b, m) => { const first = !ready; books = b; meta = m; ready = true; for (const x of books) { const n = neat(x.a); if (n && n !== x.a) { x.a = n; save(x); } } loadShots(); if (first || !(sheet.open || app.contains(document.activeElement))) render(!first); setTimeout(cycles, first ? 3500 : 400); setTimeout(forge, first ? 5000 : 300); setTimeout(dates, first ? 6000 : 600); setTimeout(openings, first ? 7000 : 1200); setTimeout(tales, first ? 9000 : 1500); setTimeout(habille, first ? 8000 : 1500); setTimeout(vivier, first ? 12000 : 2000); cheer(); if (first) setTimeout(rattrape, 4000); window.boot?.ready(); if (first && LIVE && of('wish').length && meta.pv !== 2) S.publish(meta, of('wish')).then(() => setMeta({ pv: 2 }), () => { }); if (first) S.guests(S.onGuests = l => { guests = l; if (ready && tab() === 'compte' && document.activeElement?.id !== 'inv-m') render(true); }); },
-    why => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = gate(why); });
+    why => { ready = false; window.boot?.ready(); if (location.hash.startsWith('#w-')) return; window.boot?.forget(); if (sheet.open) sheet.close(); $('#nav').innerHTML = $('#tools').innerHTML = ''; root.dataset.theme = 'jour'; app.innerHTML = gate(why); pose(); });
 })();

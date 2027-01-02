@@ -30,7 +30,7 @@ async function seed() {
   const days = Array.from({ length: 6 }, (_, i) => day(6 - i)), meta = { slug: 'mooty', name: 'Mooty', no: [], quizOk: 31, streak: 6, bestStreak: 6, days };
   meta.rec = { fr: 3, got: { 'legendes-0': day(9), 'legendes-1': day(3) }, jk: 1, v: 1, col: 0, xp: 30, dec: ['c-aurore', 'c-givre', 'p-vitrail', 'p-marbre-blanc', 'f-filet-d-or', 'f-art-deco', 't-lavande', 't-aurore', 't-bleu-givre'], box: [], td: [], opt: [], cf: { k: day(6) + '|0', n: [3] } };
   const G = await import('/game.js'); const R = get('Les Robots'); R.qz = { qs: G.bookQuiz(R), i: 4, ok: 4, log: ['ok', 'ok', 'ok', 'ok'], v: 2 }; meta.tro = G.trophies(books, meta).filter(t => t.ok).map(t => t.n);
-  localStorage.setItem('mootybrary2', JSON.stringify({ books, meta, res: { 'station-eleven-emily-st-john-mandel': { by: 'Camille' } } })); localStorage.setItem('mootybrary-in', '1');
+  localStorage.setItem('mootybrary2', JSON.stringify({ books, meta, res: { 'station-eleven-emily-st-john-mandel': { by: 'Camille' } } })); localStorage.setItem('mootybrary-in', '1'); localStorage.setItem('mooty-pose', 'fait'); // sans le volet « Installe l'appli »
 }
 const tap = s => async p => { await p.locator(s).first().click(); await p.waitForTimeout(350); }, act = (a, v) => tap(`[data-act="${a}"]${v ? `[data-v="${v}"]` : ''}`);
 const open = t => p => p.evaluate(async t => { const b = JSON.parse(localStorage.getItem('mootybrary2')).books.find(b => b.t === t), e = document.createElement('button'); e.dataset.act = 'open'; e.dataset.id = b.id; document.body.append(e); e.click(); e.remove(); }, t);
